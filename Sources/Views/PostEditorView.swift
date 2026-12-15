@@ -113,6 +113,11 @@ struct PostEditorView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 14)
                 .padding(.bottom, 8)
+            if isDirty {
+                Text("Unsaved changes").font(.caption).foregroundStyle(.orange)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20).padding(.bottom, 6)
+            }
             Divider()
             editorBody
         }
@@ -204,8 +209,10 @@ struct PostEditorView: View {
             Button {
                 Task { await save(publish: nil) }
             } label: {
-                Label("Save", systemImage: "square.and.arrow.down")
+                Text(draft.publish ? "Save" : "Save Draft")
             }
+            .buttonStyle(.borderedProminent)
+            .tint(.blue)
             .keyboardShortcut("s")
             .disabled(!isDirty || saving || draft.title.isEmpty)
             .help(uid == nil ? "Save as a draft (⌘S)" : "Save changes (⌘S)")
@@ -217,6 +224,8 @@ struct PostEditorView: View {
                     Text(draft.publish ? "Unpublish" : (draft.hasDate && draft.publishedDate > Date() ? "Schedule" : "Publish"))
                 }
             }
+            .buttonStyle(.borderedProminent)
+            .tint(publishTint)
             .disabled(saving || draft.title.isEmpty)
             .help(draft.publish ? "Save and turn back into a draft (⇧⌘P)" : "Save and publish (⇧⌘P)")
             .keyboardShortcut("p", modifiers: [.command, .shift])
@@ -227,6 +236,13 @@ struct PostEditorView: View {
     }
 
     // MARK: Inspector
+
+    /// Save is blue (keeps the current state). The second button changes state:
+    /// green = go live, indigo = schedule for later, orange = take it down.
+    private var publishTint: Color {
+        if draft.publish { return .orange }
+        return draft.hasDate && draft.publishedDate > Date() ? .indigo : .green
+    }
 
     private var inspector: some View {
         Form {
