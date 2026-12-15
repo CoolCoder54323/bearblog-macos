@@ -50,7 +50,11 @@ final class FeedStore {
     }
 
     init() {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        var base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        #if DEBUG
+        // Lets screenshots and tests run against an empty or seeded store instead of the real one.
+        if let dir = ProcessInfo.processInfo.environment["BEARBLOG_DATA_DIR"] { base = URL(fileURLWithPath: dir) }
+        #endif
         fileURL = base.appendingPathComponent("BearBlogMac/reader.json")
         load()
     }
