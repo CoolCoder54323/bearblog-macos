@@ -4,10 +4,10 @@
 #   ./build.sh            debug build  -> build/Bear Blog.app
 #   ./build.sh release    optimized, universal (arm64 + x86_64)
 #   ./build.sh run        debug build, then launch it
-#   ./build.sh dist       release build, packaged as build/dist/Bear Blog-<version>.dmg and .zip
+#   ./build.sh dist       release build, packaged as build/dist/Bear-Blog-<version>.dmg and .zip
 #   ./build.sh clean
 #
-# Signing: ad hoc by default (fine on this Mac; other Macs need "Open Anyway" once).
+# Signing: ad hoc by default (runs on the Mac that built it; other Macs need "Open Anyway" once).
 # To ship to others without warnings, set a Developer ID and, optionally, a notarytool profile:
 #   SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" NOTARY_PROFILE=bearblog ./build.sh dist
 set -euo pipefail
@@ -16,7 +16,7 @@ cd "$(dirname "$0")"
 APP_NAME="Bear Blog"
 EXEC_NAME="BearBlog"
 BUNDLE_ID="dev.bearblog.mac"
-VERSION="1.0"
+VERSION="${VERSION:-1.0}"   # the release workflow sets this from the git tag
 MIN_MACOS="14.0"
 
 BUILD_DIR="build"
@@ -120,7 +120,7 @@ echo "✓ Built $APP"
 
 if [[ "$MODE" == "dist" ]]; then
   DIST="$BUILD_DIR/dist"
-  NAME="$APP_NAME-$VERSION"
+  NAME="Bear-Blog-$VERSION"   # no spaces: friendlier as a download name
   rm -rf "$DIST"; mkdir -p "$DIST/stage"
 
   echo "▸ Creating DMG…"
