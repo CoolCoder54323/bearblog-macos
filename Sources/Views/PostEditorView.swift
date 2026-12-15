@@ -237,6 +237,22 @@ struct PostEditorView: View {
 
     // MARK: Inspector
 
+    /// Approximation of the slug Bear generates from the title (the server has the final say).
+    private var slugPreview: String {
+        let folded = draft.title.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current).lowercased()
+        let dashed = folded.map { $0.isLetter || $0.isNumber ? String($0) : "-" }.joined()
+        return dashed.split(separator: "-").joined(separator: "-")
+    }
+
+    private var wordCount: Int { draft.content.split { $0.isWhitespace || $0.isNewline }.count }
+
+    /// Rough estimate: average silent reading speed is ~238 wpm (Brysbaert, 2019).
+    private var readingTime: String {
+        let minutes = Double(wordCount) / 238
+        if wordCount == 0 { return "–" }
+        return minutes < 1 ? "< 1 min" : "≈ \(Int(minutes.rounded())) min"
+    }
+
     /// Save is blue (keeps the current state). The second button changes state:
     /// green = go live, indigo = schedule for later, orange = take it down.
     private var publishTint: Color {
@@ -249,7 +265,9 @@ struct PostEditorView: View {
             Section("Status") {
                 if let post { LabeledContent("Status") { StatusBadge(status: post.status) } } else { Text("New, unsaved").foregroundStyle(.secondary) }
                 Toggle("Published", isOn: $draft.publish)
+                    .help("Off keeps the post as a draft. On makes it live.")
                 Toggle("Set publish date", isOn: $draft.hasDate)
+                    .help("Leave off to publish now. Set a date to backdate, or to schedule a post for the future.")
                 if draft.hasDate {
                     DatePicker("Date", selection: $draft.publishedDate)
                     if draft.publishedDate > Date() {
@@ -257,19 +275,40 @@ struct PostEditorView: View {
                     }
                 }
                 Toggle("Is a page", isOn: $draft.isPage)
+                    .help("Pages are left out of the blog list and RSS feed, and show no title or date. Link them from your navigation, e.g. [About](/about/).")
                 Toggle("Discoverable", isOn: $draft.discoverable)
+                    .help("Lets the post appear on Bear’s discovery feed. Turn off to exclude it and hide its upvote button.")
             }
             Section("Post") {
-                TextField("Slug", text: $draft.slug, prompt: Text("from title"))
+                TextField("Slug", text: $draft.slug, prompt: Text(slugPreview.isEmpty ? "from title" : slugPreview))
+                    .help("The post’s path, e.g. i-like-bears gives yourblog/i-like-bears. Generated from the title if empty. Paths like blog/i-like-bears work too.")
                 TextField("Tags", text: $draft.tags, prompt: Text("comma, separated"))
+                    .help("Comma-separated tags. They create filter links on the blog list and can power custom post lists.")
                 TextField("Description", text: $draft.metaDescription, axis: .vertical)
+                    .help("Shown in search results and link previews. Defaults to the first 160 characters of the post.")
                 TextField("Meta image", text: $draft.metaImage, prompt: Text(verbatim: "https://…"))
+                    .help("Image URL shown when the post is shared on social media or in messaging apps.")
             }
             Section("Advanced") {
                 TextField("Alias", text: $draft.alias)
+                    .help("An old path that should forward to this post, e.g. 2012/01/02/cool-post.html. Useful when migrating to Bear.")
                 TextField("Canonical URL", text: $draft.canonicalUrl)
+                    .help("Only set this if the post is a repost. Point it at the original so search engines index that one. Empty means this post.")
                 TextField("Class name", text: $draft.className)
+                    .help("A CSS class added to the post’s root element, for styling this post in your theme CSS.")
                 TextField("Language", text: $draft.lang, prompt: Text("en"))
+                    .help("HTML lang attribute for this post, e.g. en or pt. Defaults to your blog’s language.")
+            }
+            Section {
+                Link("What do these fields mean?", destination: URL(string: "https://docs.bearblog.dev/post/")!)
+                    .font(.caption)
+            } footer: {
+                Text("Hover over a field for a short explanation.").font(.caption)
+            }
+            Section("Stats") {
+                LabeledContent("Words") { Text("\(wordCount)") }
+                LabeledContent("Reading time") { Text(readingTime) }
+                    .help("Estimate at about 238 words per minute, the average adult silent reading speed for non-fiction.")
             }
             if let post {
                 Section("Info") {
@@ -284,8 +323,8 @@ struct PostEditorView: View {
                     if let modified = post.lastModified {
                         LabeledContent("Modified") { Text(modified, format: .dateTime) }
                     }
-                    LabeledContent("Words") { Text("\(draft.content.split { $0.isWhitespace || $0.isNewline }.count)") }
                     Button("Delete Post…", role: .destructive) { confirmDelete = true }
+                        .foregroundStyle(.red)
                 }
             }
         }
