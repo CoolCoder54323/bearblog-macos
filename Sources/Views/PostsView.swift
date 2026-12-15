@@ -1,6 +1,7 @@
 import SwiftUI
 
-enum PostSelection: Hashable { case post(String), new }
+/// `.local` is a post that exists only on this Mac so far; its key is a `DraftStore` key (`new-<UUID>`).
+enum PostSelection: Hashable { case post(String), local(String) }
 
 /// The post list for the current filter, shared by the list column and the editor column.
 @MainActor
@@ -114,6 +115,7 @@ struct PostListColumn: View {
 
     @Environment(AppModel.self) private var model
     @State private var pendingDelete: Post?
+    @State private var pendingDiscard: String?
 
     private var store: PostListStore { model.posts }
 
@@ -135,11 +137,25 @@ struct PostListColumn: View {
         }
     }
 
+    /// Posts that exist only on this Mac, shown where a draft would be.
+    private var localDrafts: [StoredDraft] {
+        guard status == nil || status == .draft else { return [] }
+        return model.drafts.newPosts.filter { item in
+            item.draft.isPage == isPage
+                && (store.search.isEmpty || item.draft.title.localizedCaseInsensitiveContains(store.search))
+        }
+    }
+
     var body: some View {
         @Bindable var store = store
         List(selection: $store.selection) {
+            ForEach(localDrafts, id: \.key) { item in
+                LocalDraftRow(item: item)
+                    .tag(PostSelection.local(item.key))
+                    .contextMenu { Button("Discard Local Draft…", role: .destructive) { pendingDiscard = item.key } }
+            }
             ForEach(filtered) { post in
-                PostRow(post: post)
+                PostRow(post: post, hasLocalEdits: model.drafts.draft(for: post.uid) != nil)
                     .tag(PostSelection.post(post.uid))
                     .contextMenu { contextMenu(for: post) }
             }
@@ -156,9 +172,9 @@ struct PostListColumn: View {
             }
         }
         .overlay {
-            if store.posts.isEmpty && store.loading {
+            if store.posts.isEmpty && localDrafts.isEmpty && store.loading {
                 ProgressView()
-            } else if store.posts.isEmpty && store.error == nil {
+            } else if store.posts.isEmpty && localDrafts.isEmpty && store.error == nil {
                 ContentUnavailableView(isPage ? "No pages" : "No posts", systemImage: "doc")
             }
         }
@@ -170,13 +186,26 @@ struct PostListColumn: View {
                     .keyboardShortcut("r")
                     .disabled(store.loading)
                     .help("Reload the list (⌘R)")
-                Button { store.selection = .new } label: { Label(isPage ? "New Page" : "New Post", systemImage: "square.and.pencil") }
+                Button { store.selection = .local(DraftStore.makeNewKey()) } label: { Label(isPage ? "New Page" : "New Post", systemImage: "square.and.pencil") }
                     .keyboardShortcut("n")
                     .help(isPage ? "Write a new page (⌘N)" : "Write a new post (⌘N)")
             }
         }
         .task(id: "\(status?.rawValue ?? "all")-\(isPage)") {
             await store.show(client: client, status: status, isPage: isPage)
+        }
+        .confirmationDialog(
+            "Discard this local draft?",
+            isPresented: Binding(get: { pendingDiscard != nil }, set: { if !$0 { pendingDiscard = nil } })
+        ) {
+            Button("Discard", role: .destructive) {
+                if let key = pendingDiscard {
+                    if store.selection == .local(key) { store.selection = nil }
+                    model.drafts.remove(key: key)
+                }
+            }
+        } message: {
+            Text("It was never saved to Bear, so this can't be undone.")
         }
         .confirmationDialog(
             "Delete “\(pendingDelete?.title ?? "")” for good?",
@@ -215,13 +244,13 @@ struct PostDetailColumn: View {
         let store = model.posts
         switch store.selection {
         case .post(let uid):
-            PostEditorView(client: client, uid: uid, defaultIsPage: store.isPage,
+            PostEditorView(client: client, uid: uid, draftKey: uid, defaultIsPage: store.isPage,
                            onSaved: store.saved, onDeleted: store.deleted)
                 .id(uid)
-        case .new:
-            PostEditorView(client: client, uid: nil, defaultIsPage: store.isPage,
+        case .local(let key):
+            PostEditorView(client: client, uid: nil, draftKey: key, defaultIsPage: store.isPage,
                            onSaved: store.saved, onDeleted: store.deleted)
-                .id("new")
+                .id(key)
         case nil:
             ContentUnavailableView {
                 Label("No selection", systemImage: "doc.text")
@@ -234,6 +263,7 @@ struct PostDetailColumn: View {
 
 struct PostRow: View {
     let post: Post
+    var hasLocalEdits = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -242,6 +272,10 @@ struct PostRow: View {
                 .lineLimit(2)
             HStack(spacing: 6) {
                 StatusBadge(status: post.status)
+                if hasLocalEdits {
+                    Text("Unsaved").font(.caption2.weight(.semibold)).foregroundStyle(.orange)
+                        .help("You have edits to this post that aren't saved to Bear yet.")
+                }
                 if let date = post.publishedDate ?? post.lastModified {
                     Text(date, format: .dateTime.day().month(.abbreviated).year())
                 }
@@ -253,6 +287,32 @@ struct PostRow: View {
             .foregroundStyle(.secondary)
         }
         .padding(.vertical, 3)
+    }
+}
+
+/// A post that only exists on this Mac (unsaved, never sent to Bear).
+struct LocalDraftRow: View {
+    let item: StoredDraft
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(item.draft.title.isEmpty ? "Untitled" : item.draft.title)
+                .font(.headline)
+                .lineLimit(2)
+            HStack(spacing: 6) {
+                Text("Local draft")
+                    .font(.caption2.weight(.semibold))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1)
+                    .background(Color.purple.opacity(0.18), in: Capsule())
+                    .foregroundStyle(.purple)
+                Text(item.savedAt, format: .dateTime.day().month(.abbreviated).hour().minute())
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 3)
+        .help("Only on this Mac. Save it to send it to Bear as a draft.")
     }
 }
 

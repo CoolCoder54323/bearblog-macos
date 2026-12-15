@@ -2,91 +2,18 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Editable copy of a post's fields.
-struct PostDraft: Equatable {
-    var title = ""
-    var content = ""
-    var slug = ""
-    var publish = false
-    var hasDate = false
-    var publishedDate = Date()
-    var tags = ""
-    var isPage = false
-    var discoverable = false
-    var alias = ""
-    var canonicalUrl = ""
-    var metaDescription = ""
-    var metaImage = ""
-    var className = ""
-    var lang = ""
-
-    init(isPage: Bool = false) { self.isPage = isPage }
-
-    init(_ post: Post) {
-        title = post.title
-        content = post.content ?? ""
-        slug = post.slug ?? ""
-        publish = post.publish ?? (post.status != .draft)
-        hasDate = post.publishedDate != nil
-        publishedDate = post.publishedDate ?? Date()
-        tags = (post.tags ?? []).joined(separator: ", ")
-        isPage = post.isPage ?? false
-        discoverable = post.discoverable ?? false
-        alias = post.alias ?? ""
-        canonicalUrl = post.canonicalUrl ?? ""
-        metaDescription = post.metaDescription ?? ""
-        metaImage = post.metaImage ?? ""
-        className = post.className ?? ""
-        lang = post.lang ?? ""
-    }
-
-    var tagList: [String] {
-        tags.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-    }
-
-    /// Body for the API. With an `original`, only changed fields are sent (PATCH semantics);
-    /// without one (new post), empty fields are left out so Bear fills in defaults.
-    func input(comparedTo original: PostDraft?) -> PostInput {
-        func pick<T: Equatable>(_ keyPath: KeyPath<PostDraft, T>) -> T? {
-            guard let original else { return self[keyPath: keyPath] }
-            return original[keyPath: keyPath] == self[keyPath: keyPath] ? nil : self[keyPath: keyPath]
-        }
-        func text(_ keyPath: KeyPath<PostDraft, String>) -> String? {
-            let value = pick(keyPath)
-            if original == nil, value?.isEmpty == true { return nil }
-            return value
-        }
-        var input = PostInput(
-            title: text(\.title),
-            content: text(\.content),
-            slug: text(\.slug),
-            publish: pick(\.publish),
-            isPage: pick(\.isPage),
-            discoverable: pick(\.discoverable),
-            alias: text(\.alias),
-            canonicalUrl: text(\.canonicalUrl),
-            metaDescription: text(\.metaDescription),
-            metaImage: text(\.metaImage),
-            className: text(\.className),
-            lang: text(\.lang)
-        )
-        if original?.tags != tags { input.tags = tagList }
-        if hasDate, original == nil || original?.hasDate != hasDate || original?.publishedDate != publishedDate {
-            input.publishedDate = publishedDate
-        }
-        return input
-    }
-}
-
 struct PostEditorView: View {
     let client: BearClient
     let uid: String?
+    /// Where unsaved edits are kept: the post's uid, or `new-<UUID>` for a post not on Bear yet.
+    let draftKey: String
     let defaultIsPage: Bool
     var onSaved: (Post) -> Void
     var onDeleted: (String) -> Void
 
     enum Layout: String, CaseIterable { case edit = "Edit", split = "Split", preview = "Preview" }
 
+    @Environment(AppModel.self) private var model
     @AppStorage(Prefs.editorLayout) private var layout: Layout = .split
     @AppStorage(Prefs.editorFontSize) private var fontSize: Double = 14
     @AppStorage(Prefs.editorMonospaced) private var monospaced = true
@@ -101,12 +28,20 @@ struct PostEditorView: View {
     @State private var showMediaPicker = false
     @State private var confirmDelete = false
     @State private var previewHTML = ""
+    @State private var loaded = false
+    @State private var wasDeleted = false
+    @State private var baseModified: Date?
+    @State private var restoreNote: RestoreNote?
+
+    private enum RestoreNote { case restored, outdated }
+    private var drafts: DraftStore { model.drafts }
 
     private var isDirty: Bool { original == nil ? !draft.title.isEmpty || !draft.content.isEmpty : draft != original }
 
     var body: some View {
         VStack(spacing: 0) {
             if let error { ErrorBanner(message: error) { self.error = nil } }
+            if let restoreNote { restoreBanner(restoreNote) }
             TextField("Title", text: $draft.title, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.system(size: 24, weight: .bold))
@@ -114,7 +49,7 @@ struct PostEditorView: View {
                 .padding(.top, 14)
                 .padding(.bottom, 8)
             if isDirty {
-                Text("Unsaved changes").font(.caption).foregroundStyle(.orange)
+                Text("Unsaved changes · kept on this Mac").font(.caption).foregroundStyle(.orange)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 20).padding(.bottom, 6)
             }
@@ -127,6 +62,13 @@ struct PostEditorView: View {
         }
         .toolbar { toolbar }
         .task { await load() }
+        .task(id: draft) {
+            // Keep unsaved edits on disk shortly after typing stops.
+            guard loaded else { return }
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { persistDraft() }
+        }
+        .onDisappear { if loaded { persistDraft() } }
         .onChange(of: draft.content, initial: true) { renderPreview() }
         .onChange(of: draft.title) { renderPreview() }
         .onChange(of: hardBreaks) { renderPreview() }
@@ -244,6 +186,13 @@ struct PostEditorView: View {
         return dashed.split(separator: "-").joined(separator: "-")
     }
 
+    /// Save is blue (keeps the current state). The second button changes state:
+    /// green = go live, indigo = schedule for later, orange = take it down.
+    private var publishTint: Color {
+        if draft.publish { return .orange }
+        return draft.hasDate && draft.publishedDate > Date() ? .indigo : .green
+    }
+
     private var wordCount: Int { draft.content.split { $0.isWhitespace || $0.isNewline }.count }
 
     /// Rough estimate: average silent reading speed is ~238 wpm (Brysbaert, 2019).
@@ -251,13 +200,6 @@ struct PostEditorView: View {
         let minutes = Double(wordCount) / 238
         if wordCount == 0 { return "–" }
         return minutes < 1 ? "< 1 min" : "≈ \(Int(minutes.rounded())) min"
-    }
-
-    /// Save is blue (keeps the current state). The second button changes state:
-    /// green = go live, indigo = schedule for later, orange = take it down.
-    private var publishTint: Color {
-        if draft.publish { return .orange }
-        return draft.hasDate && draft.publishedDate > Date() ? .indigo : .green
     }
 
     private var inspector: some View {
@@ -335,7 +277,13 @@ struct PostEditorView: View {
 
     private func load() async {
         guard let uid else {
-            draft = PostDraft(isPage: defaultIsPage)
+            var fresh = PostDraft(isPage: defaultIsPage)
+            if let stored = drafts.draft(for: draftKey) {
+                fresh = stored.draft
+                restoreNote = .restored
+            }
+            draft = fresh
+            loaded = true
             return
         }
         loading = true
@@ -343,12 +291,54 @@ struct PostEditorView: View {
         do {
             let fetched = try await client.post(uid: uid)
             post = fetched
-            let loaded = PostDraft(fetched)
-            original = loaded
-            draft = loaded
+            let fromServer = PostDraft(fetched)
+            original = fromServer
+            baseModified = fetched.lastModified
+            draft = fromServer
+            if let stored = drafts.draft(for: draftKey) {
+                if stored.draft == fromServer {
+                    drafts.remove(key: draftKey)
+                } else {
+                    draft = stored.draft
+                    let changedElsewhere = (fetched.lastModified ?? .distantPast) > (stored.base ?? .distantPast)
+                    restoreNote = changedElsewhere ? .outdated : .restored
+                    baseModified = stored.base
+                }
+            }
+            loaded = true
         } catch {
             self.error = error.localizedDescription
         }
+    }
+
+    /// Writes the draft to disk while it differs from what Bear has; removes the file when it doesn't.
+    private func persistDraft() {
+        guard !wasDeleted else { return }
+        if isDirty {
+            drafts.save(key: draftKey, draft: draft, base: baseModified)
+        } else {
+            drafts.remove(key: draftKey)
+        }
+    }
+
+    @ViewBuilder private func restoreBanner(_ note: RestoreNote) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: note == .outdated ? "exclamationmark.triangle.fill" : "clock.arrow.circlepath")
+                .foregroundStyle(note == .outdated ? .orange : .secondary)
+            Text(note == .outdated
+                 ? "This post changed on Bear after you started these edits. Saving will overwrite those changes."
+                 : "Restored your unsaved changes.")
+                .font(.callout)
+            Spacer()
+            Button(note == .outdated ? "Use Bear's version" : "Discard changes") {
+                draft = original ?? PostDraft(isPage: defaultIsPage)
+                drafts.remove(key: draftKey)
+                restoreNote = nil
+            }
+            Button("Keep") { restoreNote = nil }
+        }
+        .padding(.horizontal, 20).padding(.vertical, 8)
+        .background(.quaternary)
     }
 
     private func save(publish: Bool?) async {
@@ -367,6 +357,9 @@ struct PostEditorView: View {
             var merged = result
             if merged.content == nil { merged.content = target.content }
             post = merged
+            baseModified = merged.lastModified
+            restoreNote = nil
+            drafts.remove(key: draftKey)
             let saved = PostDraft(merged)
             original = saved
             draft = saved
@@ -380,6 +373,8 @@ struct PostEditorView: View {
         guard let uid else { return }
         do {
             try await client.deletePost(uid: uid)
+            wasDeleted = true
+            drafts.remove(key: draftKey)
             onDeleted(uid)
         } catch {
             self.error = error.localizedDescription
