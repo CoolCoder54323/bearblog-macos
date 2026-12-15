@@ -97,7 +97,7 @@ struct PostEditorView: View {
     @State private var loading = false
     @State private var saving = false
     @State private var error: String?
-    @State private var showInspector = true
+    @State private var showInspector = false  // opt-in: keeps the default view to list + editor
     @State private var showMediaPicker = false
     @State private var confirmDelete = false
     @State private var previewHTML = ""
@@ -139,15 +139,23 @@ struct PostEditorView: View {
     // MARK: Editor
 
     @ViewBuilder private var editorBody: some View {
-        switch layout {
-        case .edit:
-            textEditor
-        case .preview:
-            HTMLView(html: previewHTML, baseURL: client.blogURL)
-        case .split:
-            HSplitView {
-                textEditor.frame(minWidth: 280)
-                HTMLView(html: previewHTML, baseURL: client.blogURL).frame(minWidth: 280)
+        // Split needs room for two panes. When the inspector or a narrow window leaves less than this,
+        // show only the editor instead of squeezing both (the chosen layout is kept for when there is room).
+        GeometryReader { geo in
+            switch layout {
+            case .edit:
+                textEditor
+            case .preview:
+                HTMLView(html: previewHTML, baseURL: client.blogURL)
+            case .split:
+                if geo.size.width < 560 {
+                    textEditor
+                } else {
+                    HSplitView {
+                        textEditor.frame(minWidth: 240)
+                        HTMLView(html: previewHTML, baseURL: client.blogURL).frame(minWidth: 240)
+                    }
+                }
             }
         }
     }

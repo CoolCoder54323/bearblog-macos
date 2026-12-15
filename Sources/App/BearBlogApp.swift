@@ -12,7 +12,7 @@ struct BearBlogApp: App {
             RootView()
                 .environment(model)
                 .environment(feeds)
-                .frame(minWidth: 1000, minHeight: 600)
+                .frame(minWidth: 1120, minHeight: 600)  // sidebar 200 + list 280 + editor/preview 2×200 + inspector 240
         }
         .windowToolbarStyle(.unified)
         .commands {
