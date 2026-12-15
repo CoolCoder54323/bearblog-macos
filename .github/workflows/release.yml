@@ -1,0 +1,31 @@
+name: Release
+
+# Push a tag like v1.2.0 and this builds the app and publishes a GitHub release
+# with the .dmg (and a .zip) attached.
+#   git tag v1.2.0 && git push origin v1.2.0
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the universal app and package it
+        env:
+          TAG: ${{ github.ref_name }}
+        run: VERSION="${TAG#v}" ./build.sh dist
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" build/dist/*.dmg build/dist/*.zip \
+            --title "Bear Blog for macOS $TAG" \
+            --generate-notes
