@@ -269,18 +269,19 @@ struct MediaTile: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 8).fill(.quaternary)
-                if file.isImage, let url = URL(string: file.url) {
-                    AsyncImage(url: url) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: {
-                        ProgressView().controlSize(.small)
+            // The image goes in an overlay so its natural size can't widen the grid cell.
+            RoundedRectangle(cornerRadius: 8).fill(.quaternary)
+                .overlay {
+                    if file.isImage, let url = URL(string: file.url) {
+                        AsyncImage(url: url) { image in
+                            image.resizable().scaledToFill()
+                        } placeholder: {
+                            ProgressView().controlSize(.small)
+                        }
+                    } else {
+                        Image(systemName: icon).font(.largeTitle).foregroundStyle(.secondary)
                     }
-                } else {
-                    Image(systemName: icon).font(.largeTitle).foregroundStyle(.secondary)
                 }
-            }
             .frame(height: 90)
             .frame(maxWidth: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: 8))
