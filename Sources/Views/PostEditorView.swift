@@ -1,0 +1,346 @@
+import AppKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Editable copy of a post's fields.
+struct PostDraft: Equatable {
+    var title = ""
+    var content = ""
+    var slug = ""
+    var publish = false
+    var hasDate = false
+    var publishedDate = Date()
+    var tags = ""
+    var isPage = false
+    var discoverable = false
+    var alias = ""
+    var canonicalUrl = ""
+    var metaDescription = ""
+    var metaImage = ""
+    var className = ""
+    var lang = ""
+
+    init(isPage: Bool = false) { self.isPage = isPage }
+
+    init(_ post: Post) {
+        title = post.title
+        content = post.content ?? ""
+        slug = post.slug ?? ""
+        publish = post.publish ?? (post.status != .draft)
+        hasDate = post.publishedDate != nil
+        publishedDate = post.publishedDate ?? Date()
+        tags = (post.tags ?? []).joined(separator: ", ")
+        isPage = post.isPage ?? false
+        discoverable = post.discoverable ?? false
+        alias = post.alias ?? ""
+        canonicalUrl = post.canonicalUrl ?? ""
+        metaDescription = post.metaDescription ?? ""
+        metaImage = post.metaImage ?? ""
+        className = post.className ?? ""
+        lang = post.lang ?? ""
+    }
+
+    var tagList: [String] {
+        tags.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    /// Body for the API. With an `original`, only changed fields are sent (PATCH semantics);
+    /// without one (new post), empty fields are left out so Bear fills in defaults.
+    func input(comparedTo original: PostDraft?) -> PostInput {
+        func pick<T: Equatable>(_ keyPath: KeyPath<PostDraft, T>) -> T? {
+            guard let original else { return self[keyPath: keyPath] }
+            return original[keyPath: keyPath] == self[keyPath: keyPath] ? nil : self[keyPath: keyPath]
+        }
+        func text(_ keyPath: KeyPath<PostDraft, String>) -> String? {
+            let value = pick(keyPath)
+            if original == nil, value?.isEmpty == true { return nil }
+            return value
+        }
+        var input = PostInput(
+            title: text(\.title),
+            content: text(\.content),
+            slug: text(\.slug),
+            publish: pick(\.publish),
+            isPage: pick(\.isPage),
+            discoverable: pick(\.discoverable),
+            alias: text(\.alias),
+            canonicalUrl: text(\.canonicalUrl),
+            metaDescription: text(\.metaDescription),
+            metaImage: text(\.metaImage),
+            className: text(\.className),
+            lang: text(\.lang)
+        )
+        if original?.tags != tags { input.tags = tagList }
+        if hasDate, original == nil || original?.hasDate != hasDate || original?.publishedDate != publishedDate {
+            input.publishedDate = publishedDate
+        }
+        return input
+    }
+}
+
+struct PostEditorView: View {
+    let client: BearClient
+    let uid: String?
+    let defaultIsPage: Bool
+    var onSaved: (Post) -> Void
+    var onDeleted: (String) -> Void
+
+    enum Layout: String, CaseIterable { case edit = "Edit", split = "Split", preview = "Preview" }
+
+    @AppStorage(Prefs.editorLayout) private var layout: Layout = .split
+    @AppStorage(Prefs.editorFontSize) private var fontSize: Double = 14
+    @AppStorage(Prefs.editorMonospaced) private var monospaced = true
+    @AppStorage(Prefs.previewHardBreaks) private var hardBreaks = true
+    @State private var post: Post?
+    @State private var original: PostDraft?
+    @State private var draft = PostDraft()
+    @State private var loading = false
+    @State private var saving = false
+    @State private var error: String?
+    @State private var showInspector = true
+    @State private var showMediaPicker = false
+    @State private var confirmDelete = false
+    @State private var previewHTML = ""
+
+    private var isDirty: Bool { original == nil ? !draft.title.isEmpty || !draft.content.isEmpty : draft != original }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let error { ErrorBanner(message: error) { self.error = nil } }
+            TextField("Title", text: $draft.title, axis: .vertical)
+                .textFieldStyle(.plain)
+                .font(.system(size: 24, weight: .bold))
+                .padding(.horizontal, 20)
+                .padding(.top, 14)
+                .padding(.bottom, 8)
+            Divider()
+            editorBody
+        }
+        .overlay { if loading { ProgressView() } }
+        .inspector(isPresented: $showInspector) {
+            inspector.inspectorColumnWidth(min: 240, ideal: 280, max: 380)
+        }
+        .toolbar { toolbar }
+        .task { await load() }
+        .onChange(of: draft.content, initial: true) { renderPreview() }
+        .onChange(of: draft.title) { renderPreview() }
+        .onChange(of: hardBreaks) { renderPreview() }
+        .confirmationDialog("Delete “\(draft.title)” for good?", isPresented: $confirmDelete) {
+            Button("Delete", role: .destructive) { Task { await delete() } }
+        } message: {
+            Text("Bear has no trash. This can't be undone.")
+        }
+        .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+            uploadDropped(providers)
+            return true
+        }
+    }
+
+    // MARK: Editor
+
+    @ViewBuilder private var editorBody: some View {
+        switch layout {
+        case .edit:
+            textEditor
+        case .preview:
+            HTMLView(html: previewHTML, baseURL: client.blogURL)
+        case .split:
+            HSplitView {
+                textEditor.frame(minWidth: 280)
+                HTMLView(html: previewHTML, baseURL: client.blogURL).frame(minWidth: 280)
+            }
+        }
+    }
+
+    private var textEditor: some View {
+        TextEditor(text: $draft.content)
+            .font(.system(size: fontSize, design: monospaced ? .monospaced : .default))
+            .scrollContentBackground(.hidden)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(Color(nsColor: .textBackgroundColor))
+    }
+
+    private func renderPreview() {
+        let body = MarkdownRenderer.shared.render(draft.content, hardBreaks: hardBreaks)
+        previewHTML = PreviewDocument.wrap(title: draft.title, body: body)
+    }
+
+    // MARK: Toolbar
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItem {
+            Picker("Layout", selection: $layout) {
+                Image(systemName: "pencil").tag(Layout.edit).help("Editor only")
+                Image(systemName: "rectangle.split.2x1").tag(Layout.split).help("Editor and preview side by side")
+                Image(systemName: "eye").tag(Layout.preview).help("Preview only")
+            }
+            .pickerStyle(.segmented)
+            .fixedSize()
+            .help("Editor layout")
+        }
+        ToolbarItemGroup {
+            Button { showMediaPicker = true } label: { Label("Insert Media", systemImage: "photo.badge.plus") }
+                .help("Insert an image or file from your media library, or upload one")
+                .popover(isPresented: $showMediaPicker) {
+                    MediaPicker(client: client) { file in
+                        insert(file.markdown)
+                        showMediaPicker = false
+                    }
+                    .frame(width: 420, height: 380)
+                }
+            if let url = post?.url.flatMap(URL.init(string:)) {
+                Button { NSWorkspace.shared.open(post?.previewURL ?? url) } label: { Label("Open in Browser", systemImage: "safari") }
+                    .help(post?.status == .draft ? "Open the draft preview in your browser" : "Open the post in your browser")
+            }
+            Button {
+                Task { await save(publish: nil) }
+            } label: {
+                Label("Save", systemImage: "square.and.arrow.down")
+            }
+            .keyboardShortcut("s")
+            .disabled(!isDirty || saving || draft.title.isEmpty)
+            .help(uid == nil ? "Save as a draft (⌘S)" : "Save changes (⌘S)")
+
+            Button {
+                Task { await save(publish: !draft.publish) }
+            } label: {
+                if saving { ProgressView().controlSize(.small) } else {
+                    Text(draft.publish ? "Unpublish" : (draft.hasDate && draft.publishedDate > Date() ? "Schedule" : "Publish"))
+                }
+            }
+            .disabled(saving || draft.title.isEmpty)
+            .help(draft.publish ? "Save and turn back into a draft (⇧⌘P)" : "Save and publish (⇧⌘P)")
+            .keyboardShortcut("p", modifiers: [.command, .shift])
+
+            Button { showInspector.toggle() } label: { Label("Details", systemImage: "sidebar.right") }
+                .help(showInspector ? "Hide post details" : "Show post details: slug, tags, date, SEO…")
+        }
+    }
+
+    // MARK: Inspector
+
+    private var inspector: some View {
+        Form {
+            Section("Status") {
+                if let post { LabeledContent("Status") { StatusBadge(status: post.status) } } else { Text("New, unsaved").foregroundStyle(.secondary) }
+                Toggle("Published", isOn: $draft.publish)
+                Toggle("Set publish date", isOn: $draft.hasDate)
+                if draft.hasDate {
+                    DatePicker("Date", selection: $draft.publishedDate)
+                    if draft.publishedDate > Date() {
+                        Text("A future date on a published post schedules it.").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Toggle("Is a page", isOn: $draft.isPage)
+                Toggle("Discoverable", isOn: $draft.discoverable)
+            }
+            Section("Post") {
+                TextField("Slug", text: $draft.slug, prompt: Text("from title"))
+                TextField("Tags", text: $draft.tags, prompt: Text("comma, separated"))
+                TextField("Description", text: $draft.metaDescription, axis: .vertical)
+                TextField("Meta image", text: $draft.metaImage, prompt: Text(verbatim: "https://…"))
+            }
+            Section("Advanced") {
+                TextField("Alias", text: $draft.alias)
+                TextField("Canonical URL", text: $draft.canonicalUrl)
+                TextField("Class name", text: $draft.className)
+                TextField("Language", text: $draft.lang, prompt: Text("en"))
+            }
+            if let post {
+                Section("Info") {
+                    if let url = post.url {
+                        LabeledContent("URL") {
+                            Button(url) { copy(url) }.buttonStyle(.link).lineLimit(1).help("Copy")
+                        }
+                    }
+                    if let preview = post.previewURL {
+                        Button("Copy draft preview link") { copy(preview.absoluteString) }
+                    }
+                    if let modified = post.lastModified {
+                        LabeledContent("Modified") { Text(modified, format: .dateTime) }
+                    }
+                    LabeledContent("Words") { Text("\(draft.content.split { $0.isWhitespace || $0.isNewline }.count)") }
+                    Button("Delete Post…", role: .destructive) { confirmDelete = true }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    // MARK: Actions
+
+    private func load() async {
+        guard let uid else {
+            draft = PostDraft(isPage: defaultIsPage)
+            return
+        }
+        loading = true
+        defer { loading = false }
+        do {
+            let fetched = try await client.post(uid: uid)
+            post = fetched
+            let loaded = PostDraft(fetched)
+            original = loaded
+            draft = loaded
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func save(publish: Bool?) async {
+        saving = true
+        error = nil
+        defer { saving = false }
+        var target = draft
+        if let publish { target.publish = publish }
+        do {
+            let result: Post
+            if let uid {
+                result = try await client.updatePost(uid: uid, target.input(comparedTo: original))
+            } else {
+                result = try await client.createPost(target.input(comparedTo: nil))
+            }
+            var merged = result
+            if merged.content == nil { merged.content = target.content }
+            post = merged
+            let saved = PostDraft(merged)
+            original = saved
+            draft = saved
+            onSaved(merged)
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func delete() async {
+        guard let uid else { return }
+        do {
+            try await client.deletePost(uid: uid)
+            onDeleted(uid)
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func insert(_ snippet: String) {
+        if !draft.content.isEmpty && !draft.content.hasSuffix("\n") { draft.content += "\n" }
+        draft.content += snippet + "\n"
+    }
+
+    private func uploadDropped(_ providers: [NSItemProvider]) {
+        for provider in providers {
+            _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                guard let url else { return }
+                Task { @MainActor in
+                    do {
+                        let file = try await client.uploadMedia(fileURL: url)
+                        insert(file.markdown)
+                    } catch {
+                        self.error = error.localizedDescription
+                    }
+                }
+            }
+        }
+    }
+}
