@@ -203,8 +203,10 @@ struct SettingsEditorColumn: View {
                 Button {
                     Task { await store.save() }
                 } label: {
-                    if store.saving { ProgressView().controlSize(.small) } else { Label("Save", systemImage: "square.and.arrow.down") }
+                    if store.saving { ProgressView().controlSize(.small) } else { Text("Save") }
                 }
+                .buttonStyle(.borderedProminent)
+                .tint(.blue)
                 .keyboardShortcut("s")
                 .disabled(!store.isDirty || store.saving)
                 .help("Save blog settings (⌘S)")
