@@ -92,6 +92,8 @@ private struct EditorSettings: View {
     @AppStorage(Prefs.editorFontSize) private var fontSize: Double = 14
     @AppStorage(Prefs.editorMonospaced) private var monospaced = true
     @AppStorage(Prefs.previewHardBreaks) private var hardBreaks = true
+    @Environment(AppModel.self) private var model
+    @State private var confirmClear = false
 
     var body: some View {
         Form {
@@ -106,8 +108,32 @@ private struct EditorSettings: View {
             }
             Toggle("Monospaced font", isOn: $monospaced)
             Toggle("Single line breaks start a new line in the preview", isOn: $hardBreaks)
+            Section("Local drafts") {
+                let drafts = model.drafts
+                LabeledContent("Unsaved edits kept on this Mac") {
+                    Text(drafts.items.isEmpty
+                         ? "None"
+                         : "\(drafts.items.count) · \(ByteCountFormatter.string(fromByteCount: Int64(drafts.byteCount), countStyle: .file))")
+                }
+                HStack {
+                    Button("Show in Finder") { if let folder = drafts.folder { NSWorkspace.shared.activateFileViewerSelecting([folder]) } }
+                        .disabled(drafts.folder == nil)
+                    Spacer()
+                    Button("Clear All…", role: .destructive) { confirmClear = true }
+                        .disabled(drafts.items.isEmpty)
+                }
+                Text("Edits you haven't saved to Bear are stored here and removed once saved. Drafts older than 30 days are removed automatically.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
+        .confirmationDialog("Delete all local drafts?", isPresented: $confirmClear) {
+            Button("Delete \(model.drafts.items.count) Draft\(model.drafts.items.count == 1 ? "" : "s")", role: .destructive) {
+                model.drafts.clearAll()
+            }
+        } message: {
+            Text("Unsaved edits and posts that were never saved to Bear are lost. Posts already on Bear are not touched.")
+        }
     }
 }
 
