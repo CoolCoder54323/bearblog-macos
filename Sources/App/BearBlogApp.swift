@@ -213,7 +213,7 @@ struct SidebarView: View {
             if model.client != nil {
                 Menu {
                     Button("Open Blog") { if let c = model.client { NSWorkspace.shared.open(c.blogURL) } }
-                    Button("Open Dashboard") { NSWorkspace.shared.open(URL(string: "https://bearblog.dev/dashboard/")!) }
+                    Button("Open Dashboard") { if let c = model.client { NSWorkspace.shared.open(URL(string: "https://bearblog.dev/\(c.subdomain)/dashboard/")!) } }
                     Divider()
                     Button("Sign Out", role: .destructive) { model.signOut() }
                 } label: {

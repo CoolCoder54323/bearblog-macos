@@ -173,7 +173,7 @@ private struct AccountSettings: View {
                 LabeledContent("User-Agent", value: client.userAgent)
                 HStack {
                     Button("Open Blog") { NSWorkspace.shared.open(client.blogURL) }
-                    Button("Manage API Keys") { NSWorkspace.shared.open(URL(string: "https://bearblog.dev/dashboard/settings/")!) }
+                    Button("Manage API Keys") { NSWorkspace.shared.open(URL(string: "https://bearblog.dev/\(client.subdomain)/dashboard/settings/")!) }
                     Spacer()
                     Button("Sign Out…", role: .destructive) { confirmSignOut = true }
                 }
