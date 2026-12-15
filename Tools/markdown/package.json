@@ -1,0 +1,18 @@
+{
+  "name": "bearblog-markdown",
+  "private": true,
+  "description": "Builds Resources/markdown.js, the Markdown renderer the app runs in JavaScriptCore",
+  "scripts": {
+    "build": "esbuild src/index.js --bundle --minify --format=iife --global-name=BearMD --target=safari16 --legal-comments=eof --outfile=../../Resources/markdown.js"
+  },
+  "dependencies": {
+    "markdown-it": "15.0.3",
+    "markdown-it-footnote": "4.0.0",
+    "markdown-it-mark": "4.0.0",
+    "markdown-it-sub": "2.0.0",
+    "markdown-it-sup": "2.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
