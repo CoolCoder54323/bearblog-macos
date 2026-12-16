@@ -28,6 +28,8 @@ final class PostListStore {
         guard changed || posts.isEmpty else { return }
         if changed {
             posts = []
+            nextPage = nil
+            total = nil
             selection = nil
             search = ""
         }
@@ -84,16 +86,21 @@ final class PostListStore {
         }
     }
 
-    func saved(_ post: Post) {
+    /// Shows a saved post in the list. The reply can arrive after the user moved on, so it never takes them back.
+    /// - Parameter localKey: the local draft that became this post.
+    func saved(_ post: Post, from localKey: String? = nil) {
         var summary = post
         summary.content = nil
         if let index = posts.firstIndex(where: { $0.uid == post.uid }) {
             posts[index] = summary
-        } else {
-            posts.insert(summary, at: 0)
-            total = total.map { $0 + 1 }
+        } else if let localKey {
+            let belongsHere = client != nil && (post.isPage ?? false) == isPage && (status == nil || status == post.status)
+            if belongsHere {
+                posts.insert(summary, at: 0)
+                total = total.map { $0 + 1 }
+            }
+            if selection == .local(localKey) { selection = .post(post.uid) }
         }
-        selection = .post(post.uid)
     }
 
     func deleted(_ uid: String) {

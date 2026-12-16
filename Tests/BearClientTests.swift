@@ -160,6 +160,13 @@ struct BearClientTests {
         #expect(server.requests.count == 2)
     }
 
+    /// A negative number used to crash the app.
+    @Test func ignoresANegativeRetryTime() async throws {
+        let server = StubServer(status: 429, headers: ["Retry-After": "-1"])
+        await #expect(throws: BearError.self) { try await client(server).post(uid: "abc") }
+        #expect(server.requests.count == 1)
+    }
+
     @Test func givesUpAfterOneRetry() async throws {
         let server = StubServer(status: 429, headers: ["Retry-After": "0"])
         await #expect(throws: BearError.self) { try await client(server).post(uid: "abc") }

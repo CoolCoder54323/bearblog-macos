@@ -148,13 +148,13 @@ struct PostDetailColumn: View {
         case .post(let uid):
             PostEditorView(
                 client: client, drafts: model.drafts, uid: uid, draftKey: uid, isPage: store.isPage,
-                onSaved: store.saved, onDeleted: store.deleted
+                onSaved: { store.saved($0) }, onDeleted: store.deleted
             )
             .id(uid)
         case .local(let key):
             PostEditorView(
                 client: client, drafts: model.drafts, uid: nil, draftKey: key, isPage: store.isPage,
-                onSaved: store.saved, onDeleted: store.deleted
+                onSaved: { store.saved($0, from: key) }, onDeleted: store.deleted
             )
             .id(key)
         case nil:

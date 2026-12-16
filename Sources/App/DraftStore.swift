@@ -26,6 +26,10 @@ final class DraftStore {
     private var directory: URL?
     /// Drafts thrown away for good. An editor still on screen must not write them back as it closes.
     private var discarded: Set<String> = []
+    /// Edits that moved to the post's new uid as it was first saved. The next editor just continues them.
+    private var continued: Set<String> = []
+    /// Set while drafts can't be written to disk.
+    private(set) var writeError: String?
     private let root: URL
 
     init(root: URL = DraftStore.defaultRoot) { self.root = root }
@@ -41,6 +45,8 @@ final class DraftStore {
         directory = dir
         items = [:]
         discarded = []
+        continued = []
+        writeError = nil
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let decoder = Self.decoder
         let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
@@ -72,9 +78,18 @@ final class DraftStore {
         guard let directory, !discarded.contains(key) else { return }
         let item = StoredDraft(key: key, draft: draft, base: base, savedAt: Date())
         items[key] = item
-        guard let data = try? Self.encoder.encode(item) else { return }
-        try? data.write(to: file(key, in: directory), options: .atomic)
+        do {
+            try Self.encoder.encode(item).write(to: file(key, in: directory), options: .atomic)
+            writeError = nil
+        } catch {
+            writeError = error.localizedDescription
+        }
     }
+
+    func markContinued(key: String) { continued.insert(key) }
+
+    /// True once after `markContinued`.
+    func takeContinued(key: String) -> Bool { continued.remove(key) != nil }
 
     func remove(key: String) {
         items[key] = nil

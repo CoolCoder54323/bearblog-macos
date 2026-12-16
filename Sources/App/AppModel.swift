@@ -52,7 +52,7 @@ final class AppModel {
         let client = try BearClient(subdomain: raw, apiKey: apiKey)
         _ = try await client.listPosts()
         let clean = client.subdomain
-        Keychain.set(apiKey.trimmingCharacters(in: .whitespacesAndNewlines), for: clean)
+        try Keychain.set(apiKey.trimmingCharacters(in: .whitespacesAndNewlines), for: clean)
         UserDefaults.standard.set(clean, forKey: subdomainKey)
         self.client = client
         self.subdomain = clean

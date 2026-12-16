@@ -15,7 +15,7 @@ cd "$(dirname "$0")"
 MIN_COVERAGE=90
 # Everything except SwiftUI views, the app entry point and the code tied to the real Keychain and web views.
 TESTED=(Sources/API/*.swift Sources/Feeds/*.swift
-        Sources/App/{BlogSettingsStore,DraftStore,FeedStore,LinkPolicy,MarkdownRenderer,PostEditorStore,PostListStore,StringHTML,UpdateChecker}.swift)
+        Sources/App/{BlogSettingsStore,DraftStore,FeedStore,LinkPolicy,MarkdownRenderer,MediaLibrary,PostEditorStore,PostListStore,StringHTML,UpdateChecker}.swift)
 
 SWIFT_PATHS=(Sources Tests Tools/make-icon.swift)
 OUT="build/check"
@@ -81,7 +81,7 @@ test_() {
   plugins="$(dirname "$SWIFTC")/../lib/swift/host/plugins/testing"
 
   rm -rf "$dir"; mkdir -p "$dir"
-  "$SWIFTC" -sdk "$SDK" -swift-version 5 -parse-as-library -module-name BearBlogTests -Onone -g -DDEBUG \
+  "$SWIFTC" -sdk "$SDK" -swift-version 6 -parse-as-library -module-name BearBlogTests -Onone -g -DDEBUG \
     -warnings-as-errors -target "$(uname -m)-apple-macos14.0" \
     -F "$frameworks" -framework Testing -plugin-path "$plugins" \
     -Xlinker -rpath -Xlinker "$frameworks" -Xlinker -rpath -Xlinker "$libraries" \

@@ -79,7 +79,6 @@ private struct GeneralSettings: View {
                 ForEach(AppAppearance.allCases, id: \.self) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
-            .onChange(of: appearance) { appearance.apply() }
             Picker("Open at launch", selection: $startSection) {
                 ForEach(StartSection.allCases, id: \.self) { Text($0.title).tag($0) }
             }

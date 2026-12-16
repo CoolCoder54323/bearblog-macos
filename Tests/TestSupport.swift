@@ -30,10 +30,10 @@ final class StubServer: @unchecked Sendable {
     let session: URLSession
     private let lock = NSLock()
     private var log: [Received] = []
-    private let handler: (Received, Int) -> Reply
+    private let handler: @Sendable (Received, Int) -> Reply
 
     /// The handler gets each request and how many came before it.
-    init(_ handler: @escaping (Received, Int) -> Reply) {
+    init(_ handler: @escaping @Sendable (Received, Int) -> Reply) {
         self.handler = handler
         let id = UUID().uuidString
         let configuration = URLSessionConfiguration.ephemeral
@@ -86,8 +86,9 @@ private final class StubProtocol: URLProtocol {
         }
         let reply = server.answer(.init(request: request, body: readBody()))
         guard reply.delay > 0 else { return send(reply, url: url) }
-        DispatchQueue.global().asyncAfter(deadline: .now() + reply.delay) { [self] in
-            if !stopped.withLock({ $0 }) { send(reply, url: url) }
+        nonisolated(unsafe) let this = self // URLProtocol isn't Sendable, but may be called from any thread
+        DispatchQueue.global().asyncAfter(deadline: .now() + reply.delay) {
+            if !this.stopped.withLock({ $0 }) { this.send(reply, url: url) }
         }
     }
 

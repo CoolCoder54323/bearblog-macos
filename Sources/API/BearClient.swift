@@ -152,7 +152,7 @@ actor BearClient {
         var request = try makeRequest(method, path, query: query)
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try Self.encoder.encode(AnyEncodable(body))
+            request.httpBody = try Self.encoder.encode(body)
         }
         return try decode(try await sendRaw(request))
     }
@@ -212,7 +212,7 @@ actor BearClient {
         case 429:
             let retry = http.value(forHTTPHeaderField: "Retry-After").flatMap(Int.init)
             // Wait once for short limits, then try again; otherwise surface the error.
-            if !isRetry, let retry, retry <= 15 {
+            if !isRetry, let retry, (0...15).contains(retry) {
                 try? await Task.sleep(nanoseconds: UInt64(retry) * 1_000_000_000)
                 return try await sendRaw(request, isRetry: true)
             }
@@ -270,10 +270,4 @@ enum BearDate {
         formatter.timeZone = .current
         return formatter.string(from: date)
     }
-}
-
-private struct AnyEncodable: Encodable {
-    let wrapped: any Encodable
-    init(_ wrapped: any Encodable) { self.wrapped = wrapped }
-    func encode(to encoder: Encoder) throws { try wrapped.encode(to: encoder) }
 }

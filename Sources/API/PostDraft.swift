@@ -42,6 +42,14 @@ struct PostDraft: Equatable, Codable, Sendable {
         tags.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
 
+    /// Same post content. The date only counts when it's in use: without one, every copy holds a different "now".
+    func matches(_ other: PostDraft) -> Bool {
+        guard !hasDate, !other.hasDate else { return self == other }
+        var copy = self
+        copy.publishedDate = other.publishedDate
+        return copy == other
+    }
+
     /// After saving `before`: what Bear returned, plus whatever was edited since the save started.
     func rebased(from before: PostDraft, onto saved: PostDraft) -> PostDraft {
         var result = saved
