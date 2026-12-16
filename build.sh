@@ -122,6 +122,8 @@ if [[ "$MODE" == "dist" ]]; then
   echo "▸ Creating zip…"
   ditto -c -k --sequesterRsrc --keepParent "$APP" "$DIST/$NAME.zip"
 
+  (cd "$DIST" && shasum -a 256 "$NAME.dmg" "$NAME.zip" > SHA256SUMS)
+
   echo "✓ Packaged:"
   ls -lh "$DIST" | tail -n +2
 fi
