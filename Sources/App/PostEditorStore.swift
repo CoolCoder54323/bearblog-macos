@@ -26,6 +26,7 @@ final class PostEditorStore {
     /// What Bear has. nil for a new post.
     private var original: PostDraft?
     private var baseModified: Date?
+    private var lastPersisted = Date.distantPast
 
     init(client: BearClient, drafts: DraftStore, uid: String?, draftKey: String, isPage: Bool) {
         self.client = client
@@ -38,8 +39,14 @@ final class PostEditorStore {
 
     var isDirty: Bool {
         guard let original else { return !draft.title.isEmpty || !draft.content.isEmpty }
-        return draft != original
+        return !draft.matches(original)
     }
+
+    /// Bear's API has no way to take a date off a post again.
+    var canRemoveDate: Bool { original?.hasDate != true }
+
+    /// Why unsaved edits aren't being kept on this Mac, if that's the case.
+    var keepError: String? { drafts.writeError }
 
     /// Whether there are edits on this Mac that can't be shown because the post didn't load.
     var hasStoredEdits: Bool { drafts.draft(for: draftKey) != nil }
@@ -65,12 +72,13 @@ final class PostEditorStore {
             baseModified = fetched.lastModified
             draft = fromServer
             if let stored = drafts.draft(for: draftKey) {
-                if stored.draft == fromServer {
+                let isContinued = drafts.takeContinued(key: draftKey)
+                if stored.draft.matches(fromServer) {
                     drafts.remove(key: draftKey)
                 } else {
                     draft = stored.draft
                     let changedElsewhere = (fetched.lastModified ?? .distantPast) > (stored.base ?? .distantPast)
-                    restoreNote = changedElsewhere ? .outdated : .restored
+                    restoreNote = changedElsewhere ? .outdated : (isContinued ? nil : .restored)
                     baseModified = stored.base
                 }
             }
@@ -82,9 +90,20 @@ final class PostEditorStore {
         }
     }
 
+    /// Keeps the draft shortly after typing stops, and every few seconds while it goes on.
+    /// Call it on every change; the caller cancels the previous call.
+    func autosave(pause: Duration = .seconds(1), atLeastEvery interval: TimeInterval = 5) async {
+        if Date().timeIntervalSince(lastPersisted) < interval {
+            try? await Task.sleep(for: pause)
+            if Task.isCancelled { return }
+        }
+        persist()
+    }
+
     /// Writes the draft to disk while it differs from what Bear has; removes the file when it doesn't.
     func persist() {
         guard loaded else { return }
+        lastPersisted = Date()
         if isDirty {
             drafts.save(key: draftKey, draft: draft, base: baseModified)
         } else {
@@ -119,7 +138,8 @@ final class PostEditorStore {
                 result = try await client.createPost(sent.input(comparedTo: nil))
             }
             if result.content == nil { result.content = sent.content }
-            if uid == nil {
+            let isNew = uid == nil
+            if isNew {
                 // It's on Bear now: later saves must update it, and later edits belong to its uid.
                 drafts.discard(key: draftKey)
                 draftKey = result.uid
@@ -132,6 +152,7 @@ final class PostEditorStore {
             restoreNote = nil
             draft = draft.rebased(from: before, onto: saved)
             persist()
+            if isNew, isDirty { drafts.markContinued(key: draftKey) }
             return result
         } catch {
             self.error = error.localizedDescription

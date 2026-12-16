@@ -365,7 +365,7 @@ enum DebugSnapshot {
         if let amount = Double(ProcessInfo.processInfo.environment["BEARBLOG_SNAPSHOT_SCROLL"] ?? "") {
             // Scroll every scroll view down a bit, to check how content looks under the toolbar.
             DispatchQueue.main.asyncAfter(deadline: .now() + delay - 1) {
-                func visit(_ view: NSView) {
+                @MainActor func visit(_ view: NSView) {
                     if let scroll = view as? NSScrollView, let doc = scroll.documentView, doc.frame.height > scroll.frame.height {
                         scroll.contentView.scroll(to: NSPoint(x: 0, y: amount))
                         scroll.reflectScrolledClipView(scroll.contentView)

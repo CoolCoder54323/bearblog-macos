@@ -45,11 +45,14 @@ final class FeedStore {
     private let fileURL: URL
     private var hasRefreshedThisLaunch = false
     private var canSave = true
+    /// Feeds of blogs that signed in here. Each is added once, so unsubscribing from it lasts.
+    private var ownFeeds: Set<URL> = []
 
     private struct Snapshot: Codable {
         var subscriptions: [Subscription]
         var entries: [ReaderEntry]
         var readIDs: [String]
+        var ownFeeds: [URL]?
     }
 
     init(directory: URL = FeedStore.defaultDirectory, client: FeedClient = FeedClient()) {
@@ -110,7 +113,8 @@ final class FeedStore {
 
     /// Subscribes to the signed-in blog's own feed the first time, so "view posts" works out of the box.
     func ensureSubscribed(to url: URL, title: String) async {
-        guard !isSubscribed(to: url) else { return }
+        guard ownFeeds.insert(url).inserted else { return }
+        guard !isSubscribed(to: url) else { return save() }
         if let feed = try? await client.load(url) {
             try? subscribe(feedURL: url, feed: feed)
         } else {
@@ -158,6 +162,7 @@ final class FeedStore {
     func remove(_ subscription: Subscription) {
         subscriptions.removeAll { $0.id == subscription.id }
         entries.removeAll { $0.feedID == subscription.id }
+        readIDs = readIDs.filter { !$0.hasPrefix("\(subscription.id.uuidString)|") }
         save()
     }
 
@@ -206,6 +211,8 @@ final class FeedStore {
     // MARK: Internals
 
     private func merge(_ feed: ParsedFeed, into subscription: Subscription) {
+        // It may have been removed while its reply was on the way. An empty feed is more likely broken than cleared.
+        guard subscriptions.contains(where: { $0.id == subscription.id }), !feed.entries.isEmpty else { return }
         let previous = Dictionary(
             entries.filter { $0.feedID == subscription.id }.map { ($0.id, $0.fetchedAt) },
             uniquingKeysWith: { first, _ in first }
@@ -234,12 +241,14 @@ final class FeedStore {
         do {
             let snapshot = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: fileURL))
             subscriptions = snapshot.subscriptions
-            entries = snapshot.entries.map { item in
+            let feedIDs = Set(subscriptions.map(\.id))
+            entries = snapshot.entries.filter { feedIDs.contains($0.feedID) }.map { item in
                 var item = item
                 if item.entry.link?.isWebPage == false { item.entry.link = nil } // saved before the parser checked links
                 return item
             }
             readIDs = Set(snapshot.readIDs)
+            ownFeeds = Set(snapshot.ownFeeds ?? [])
         } catch {
             setDamagedFileAside()
         }
@@ -259,7 +268,7 @@ final class FeedStore {
 
     private func save() {
         guard canSave else { return }
-        let snapshot = Snapshot(subscriptions: subscriptions, entries: entries, readIDs: Array(readIDs))
+        let snapshot = Snapshot(subscriptions: subscriptions, entries: entries, readIDs: Array(readIDs), ownFeeds: Array(ownFeeds))
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
         try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: fileURL, options: .atomic)

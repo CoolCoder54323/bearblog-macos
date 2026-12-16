@@ -24,6 +24,7 @@ shared between a section's list and detail columns (`PostListStore`, `MediaLibra
 - `BearClient` wraps `https://bearblog.dev/<subdomain>/api/v1/`. Every request sends
   `User-Agent: BearBlogMac/1.0 (<subdomain>Bot)`, which Bear requires.
 - Saving a post sends only the changed fields (PATCH). A new post leaves empty fields out so Bear fills in defaults.
+- A post's publish date can be changed but not removed: the API has no documented way to clear it.
 - Rate limits are 60 requests a minute and 100 uploads a day. On a `429` the client waits out a short
   `Retry-After` once, then shows the error.
 - Delete is permanent (Bear has no trash), so the app always asks first.
@@ -42,8 +43,8 @@ The app keeps no copy of your blog; posts, media and settings are fetched live. 
 
 ### Local drafts
 
-`DraftStore` writes one JSON file per unsaved edit, about a second after typing stops and when you leave the
-post. A file exists only while the edit differs from what Bear has; saving or discarding removes it, and files
+`DraftStore` writes one JSON file per unsaved edit, about a second after typing stops, every few
+seconds while it goes on, and when you leave the post. A file exists only while the edit differs from what Bear has; saving or discarding removes it, and files
 older than 30 days are deleted at launch. The key is the post's uid, or `new-<UUID>` for a post that was never
 saved. Each file records the post's `lastModified` when editing began, so the editor can warn when the post
 changed on Bear in the meantime. Settings → Editor shows how many drafts exist and can clear them.
@@ -59,7 +60,7 @@ changed on Bear in the meantime. Settings → Editor shows how many drafts exist
 
 `MarkdownRenderer` runs `Resources/markdown.js` (markdown-it) in JavaScriptCore and shows the result in a
 `WKWebView` (`HTMLView`) with JavaScript disabled. The reader's "Original" view loads the post's real page the
-same way. Bear's server-side template tags (for example `{{ posts }}`) are not rendered in previews.
+same way. While you type, only the page's content is replaced, so the preview keeps its place. Bear's server-side template tags (for example `{{ posts }}`) are not rendered in previews.
 
 ## Links and web views
 

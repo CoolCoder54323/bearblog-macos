@@ -36,6 +36,10 @@ struct ModelTests {
         #expect(try preview(#""url": "https://b.dev/x/""#) == nil)
     }
 
+    @Test func decodesEntitiesOnce() {
+        #expect("Use &amp;lt;b&amp;gt; &amp; <i>x</i>".strippingHTML == "Use &lt;b&gt; & x")
+    }
+
     @Test func mediaBecomesMarkdown() throws {
         func media(_ json: String) throws -> MediaFile { try BearClient.decoder.decode(MediaFile.self, from: Data(json.utf8)) }
         #expect(

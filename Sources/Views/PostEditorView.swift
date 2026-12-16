@@ -47,13 +47,10 @@ struct PostEditorView: View {
         }
         .toolbar { toolbar }
         .task { await editor.load() }
-        .task(id: draft) {
-            // Keep unsaved edits on disk shortly after typing stops.
-            try? await Task.sleep(for: .seconds(1))
-            if !Task.isCancelled { editor.persist() }
-        }
+        .task(id: draft) { await editor.autosave() }
         .onDisappear { editor.persist() }
         .onChange(of: draft.content, initial: true) { renderPreview() }
+        .onChange(of: layout) { renderPreview() }
         .onChange(of: draft.title) { renderPreview() }
         .onChange(of: hardBreaks) { renderPreview() }
         .confirmationDialog("Delete “\(draft.title)” for good?", isPresented: $confirmDelete) {
@@ -81,9 +78,12 @@ struct PostEditorView: View {
                 .padding(.top, 14)
                 .padding(.bottom, 8)
             if editor.isDirty {
-                Text("Unsaved changes · kept on this Mac").font(.caption).foregroundStyle(.orange)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 20).padding(.bottom, 6)
+                Text(
+                    editor.keepError.map { "Unsaved changes · couldn't be kept on this Mac: \($0)" } ?? "Unsaved changes · kept on this Mac"
+                )
+                .font(.caption).foregroundStyle(editor.keepError == nil ? .orange : .red)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 20).padding(.bottom, 6)
             }
             Divider()
             editorBody
@@ -111,14 +111,14 @@ struct PostEditorView: View {
             case .edit:
                 textEditor
             case .preview:
-                HTMLView(html: previewHTML, baseURL: client.blogURL)
+                HTMLView(html: previewHTML, baseURL: client.blogURL, updatesInPlace: true)
             case .split:
-                if geo.size.width < 560 {
+                if geo.size.width < 500 {
                     textEditor
                 } else {
                     HSplitView {
                         textEditor.frame(minWidth: 240)
-                        HTMLView(html: previewHTML, baseURL: client.blogURL).frame(minWidth: 240)
+                        HTMLView(html: previewHTML, baseURL: client.blogURL, updatesInPlace: true).frame(minWidth: 240)
                     }
                 }
             }
@@ -135,6 +135,7 @@ struct PostEditorView: View {
     }
 
     private func renderPreview() {
+        guard layout != .edit else { return }
         let body = MarkdownRenderer.shared.render(draft.content, hardBreaks: hardBreaks)
         previewHTML = PreviewDocument.wrap(title: draft.title, body: body)
     }
@@ -230,9 +231,15 @@ struct PostEditorView: View {
                 Toggle("Published", isOn: $editor.draft.publish)
                     .help("Off keeps the post as a draft. On makes it live.")
                 Toggle("Set publish date", isOn: $editor.draft.hasDate)
-                    .help("Leave off to publish now. Set a date to backdate, or to schedule a post for the future.")
+                    .disabled(!editor.canRemoveDate)
+                    .help(
+                        editor.canRemoveDate
+                            ? "Leave off to publish now. Set a date to backdate, or to schedule a post for the future."
+                            : "Bear can't remove a post's date, but you can change it.")
                 if draft.hasDate {
                     DatePicker("Date", selection: $editor.draft.publishedDate)
+                    Button("Set to Now") { editor.draft.publishedDate = Date() }
+                        .help("Publishes a scheduled post right away when you save")
                     if draft.publishedDate > Date() {
                         Text("A future date on a published post schedules it.").font(.caption).foregroundStyle(.secondary)
                     }

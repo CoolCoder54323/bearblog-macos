@@ -217,4 +217,79 @@ struct PostEditorStoreTests {
         #expect(result.hasDate)
         #expect(result.publishedDate == now.publishedDate)
     }
+
+    /// The editor is replaced when a new post gets its uid; the next one shouldn't announce a restore.
+    @Test func continuingAfterTheFirstSaveShowsNoRestoreNote() async throws {
+        let body = json("One")
+        let server = StubServer { _, index in .init(body: body, delay: index == 0 ? 0.2 : 0) }
+        let first = try editor(server, uid: nil, key: "new-1")
+        await first.load()
+        first.draft.title = "T"
+        first.draft.content = "One"
+        let save = Task { await first.save() }
+        while server.requests.isEmpty { await Task.yield() }
+        first.draft.content = "One two"
+        _ = await save.value
+
+        let next = try editor(server)
+        await next.load()
+        #expect(next.draft.content == "One two")
+        #expect(next.restoreNote == nil)
+        let later = try editor(server)
+        await later.load()
+        #expect(later.restoreNote == .restored)
+    }
+
+    @Test func aDraftWithoutADateIsNotEdited() async throws {
+        let body = json("Body")
+        var stored = PostDraft(try decodePost(body))
+        stored.publishedDate = try date("2020-01-01T00:00:00Z")
+        drafts.save(key: "a", draft: stored, base: nil)
+        let editor = try editor(StubServer(body))
+        await editor.load()
+        #expect(drafts.items.isEmpty)
+        #expect(editor.restoreNote == nil)
+        #expect(editor.canRemoveDate)
+        editor.draft.hasDate = true
+        #expect(editor.isDirty)
+    }
+
+    /// Bear can't remove a date, so the switch used to do nothing.
+    @Test func aDateOnBearCannotBeRemoved() async throws {
+        let editor = try editor(StubServer(#"{"uid": "a", "title": "T", "publish": true, "published_date": "2999-01-01T00:00:00Z"}"#))
+        await editor.load()
+        #expect(!editor.canRemoveDate)
+    }
+
+    @Test func autosavesWhileTypingGoesOn() async throws {
+        let editor = try editor(StubServer(), uid: nil, key: "new-1")
+        await editor.load()
+        editor.draft.title = "A"
+        await editor.autosave() // the first change is kept at once
+        #expect(drafts.draft(for: "new-1")?.draft.title == "A")
+
+        editor.draft.title = "AB"
+        let replaced = Task { await editor.autosave(pause: .seconds(30)) }
+        await Task.yield()
+        replaced.cancel()
+        await replaced.value
+        #expect(drafts.draft(for: "new-1")?.draft.title == "A")
+        await editor.autosave(pause: .zero)
+        #expect(drafts.draft(for: "new-1")?.draft.title == "AB")
+        editor.draft.title = "ABC"
+        await editor.autosave(pause: .seconds(30), atLeastEvery: 0)
+        #expect(drafts.draft(for: "new-1")?.draft.title == "ABC")
+    }
+
+    @Test func saysWhenEditsCannotBeKept() async throws {
+        let editor = try editor(StubServer(), uid: nil, key: "new-1")
+        await editor.load()
+        editor.draft.title = "A"
+        try FileManager.default.removeItem(at: folder.url)
+        editor.persist()
+        #expect(editor.keepError != nil)
+        try FileManager.default.createDirectory(at: folder.url.appendingPathComponent("bear"), withIntermediateDirectories: true)
+        editor.persist()
+        #expect(editor.keepError == nil)
+    }
 }

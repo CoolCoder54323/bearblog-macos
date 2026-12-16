@@ -33,7 +33,7 @@ source Tools/sdk.sh   # sets SDK and SWIFTC
 SOURCES=()
 while IFS= read -r -d '' f; do SOURCES+=("$f"); done < <(find Sources -name '*.swift' -print0 | sort -z)
 
-FLAGS=(-sdk "$SDK" -swift-version 5 -parse-as-library -module-name "$EXEC_NAME"
+FLAGS=(-sdk "$SDK" -swift-version 6 -parse-as-library -module-name "$EXEC_NAME"
        -framework SwiftUI -framework AppKit -framework WebKit -framework JavaScriptCore -framework Security)
 
 if [[ "$MODE" == "release" || "$MODE" == "dist" ]]; then

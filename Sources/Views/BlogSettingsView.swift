@@ -105,7 +105,7 @@ struct SettingsEditorColumn: View {
                 code($store.fields.content)
                 HTMLView(
                     html: PreviewDocument.wrap(title: "", body: MarkdownRenderer.shared.render(store.fields.content, hardBreaks: true)),
-                    baseURL: client.blogURL
+                    baseURL: client.blogURL, updatesInPlace: true
                 )
                 .frame(minWidth: 240)
             }
