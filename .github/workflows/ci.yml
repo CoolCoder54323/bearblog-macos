@@ -13,27 +13,28 @@ permissions:
   contents: read
 
 # One job per check, so each shows up separately on a pull request and one push reports every problem.
-# Runners are pinned to macos-26 so a new compiler doesn't bring new warnings or formatting by surprise.
+# Format and Lint only read the code, so they run on Linux: Mac runners are scarce and can take minutes to start.
+# Runners are pinned so a new compiler doesn't bring new warnings or formatting by surprise.
 jobs:
   format:
     name: Format
-    runs-on: macos-26
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - run: ./check.sh format
 
   lint:
     name: Lint
-    runs-on: macos-26
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - name: Install SwiftLint
         env:
           VERSION: 0.65.1
-          SHA256: c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0
+          SHA256: caeed6f4a679c35539ffaf124f6c4ab4a8416917f7d8796279dc52b74026059d
         run: |
           cd "$RUNNER_TEMP"
-          curl -fsSL --retry 3 -o tool.zip "https://github.com/realm/SwiftLint/releases/download/$VERSION/portable_swiftlint.zip"
+          curl -fsSL --retry 3 -o tool.zip "https://github.com/realm/SwiftLint/releases/download/$VERSION/swiftlint_linux_amd64.zip"
           echo "$SHA256  tool.zip" | shasum -a 256 -c -
           unzip -q tool.zip -d tool
           echo "$RUNNER_TEMP/tool" >> "$GITHUB_PATH"

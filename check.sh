@@ -28,13 +28,16 @@ have() {
   return 1
 }
 
+# The command line tools on a Mac, the Swift toolchain on Linux (where CI runs this check).
+swift_format() { if command -v xcrun >/dev/null; then xcrun swift-format "$@"; else swift format "$@"; fi; }
+
 format() {
   echo "▸ Format (swift-format)"
-  xcrun swift-format lint --strict --parallel --recursive "${SWIFT_PATHS[@]}" \
+  swift_format lint --strict --parallel --recursive "${SWIFT_PATHS[@]}" \
     || { echo "✗ Run ./check.sh fix"; return 1; }
 }
 
-fix() { xcrun swift-format format --in-place --parallel --recursive "${SWIFT_PATHS[@]}"; }
+fix() { swift_format format --in-place --parallel --recursive "${SWIFT_PATHS[@]}"; }
 
 lint() {
   echo "▸ Lint (SwiftLint)"
