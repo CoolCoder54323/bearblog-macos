@@ -101,7 +101,7 @@ struct PostListColumn: View {
             Button("Discard", role: .destructive) {
                 if let key = pendingDiscard {
                     if store.selection == .local(key) { store.selection = nil }
-                    model.drafts.remove(key: key)
+                    model.drafts.discard(key: key)
                 }
             }
         } message: {
@@ -112,7 +112,9 @@ struct PostListColumn: View {
             isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })
         ) {
             Button("Delete", role: .destructive) {
-                if let post = pendingDelete { Task { await store.delete(post) } }
+                if let post = pendingDelete {
+                    Task { if await store.delete(post) { model.drafts.discard(key: post.uid) } }
+                }
             }
         } message: {
             Text("Bear has no trash. This can't be undone.")
@@ -145,13 +147,13 @@ struct PostDetailColumn: View {
         switch store.selection {
         case .post(let uid):
             PostEditorView(
-                client: client, uid: uid, draftKey: uid, defaultIsPage: store.isPage,
+                client: client, drafts: model.drafts, uid: uid, draftKey: uid, isPage: store.isPage,
                 onSaved: store.saved, onDeleted: store.deleted
             )
             .id(uid)
         case .local(let key):
             PostEditorView(
-                client: client, uid: nil, draftKey: key, defaultIsPage: store.isPage,
+                client: client, drafts: model.drafts, uid: nil, draftKey: key, isPage: store.isPage,
                 onSaved: store.saved, onDeleted: store.deleted
             )
             .id(key)

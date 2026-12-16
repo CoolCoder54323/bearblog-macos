@@ -79,7 +79,7 @@ struct PostListStoreTests {
         #expect(store.total == 3)
         #expect(store.selection == .post("c"))
 
-        await store.delete(store.posts[0])
+        #expect(await store.delete(store.posts[0]))
         #expect(store.posts.map(\.uid) == ["a", "b"])
         #expect(store.selection == nil)
     }

@@ -61,24 +61,39 @@ struct HTMLView: NSViewRepresentable {
     }
 
     func updateNSView(_ webView: WKWebView, context: Context) {
-        guard context.coordinator.source != source else { return }
-        context.coordinator.source = source
-        switch source {
-        case .html(let html, let baseURL):
-            context.coordinator.baseURL = baseURL
-            webView.loadHTMLString(html, baseURL: baseURL)
-        case .page(let url):
-            context.coordinator.baseURL = url
-            webView.load(URLRequest(url: url))
-        }
+        context.coordinator.show(source, in: webView)
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
-        fileprivate var source: Source?
-        var baseURL: URL?
+        private var source: Source?
+        private var baseURL: URL?
+        private var isLivePage = false
+        /// The load we asked for, until its page starts showing. Any other load comes from the page itself.
+        private var ownLoad: WKNavigation?
 
-        private func withoutFragment(_ url: URL) -> String {
-            url.absoluteString.components(separatedBy: "#").first ?? ""
+        fileprivate func show(_ source: Source, in webView: WKWebView) {
+            guard self.source != source else { return }
+            self.source = source
+            switch source {
+            case .html(let html, let baseURL):
+                self.baseURL = baseURL
+                isLivePage = false
+                ownLoad = webView.loadHTMLString(html, baseURL: baseURL)
+            case .page(let url):
+                baseURL = url
+                isLivePage = true
+                ownLoad = webView.load(URLRequest(url: url))
+            }
+        }
+
+        func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { finished(navigation) }
+
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            finished(navigation)
+        }
+
+        private func finished(_ navigation: WKNavigation?) {
+            if navigation === ownLoad { ownLoad = nil }
         }
 
         func webView(
@@ -86,21 +101,15 @@ struct HTMLView: NSViewRepresentable {
             decidePolicyFor navigationAction: WKNavigationAction,
             decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void
         ) {
-            guard navigationAction.navigationType == .linkActivated, let url = navigationAction.request.url else {
-                decisionHandler(.allow)
-                return
+            let url = navigationAction.request.url
+            let decision = LinkPolicy.decide(
+                navigationAction.navigationType, to: url, inMainFrame: navigationAction.targetFrame?.isMainFrame ?? true,
+                page: .init(baseURL: baseURL, isLive: isLivePage, isOwnLoad: ownLoad != nil)
+            )
+            if decision == .openExternally, let url {
+                LinkPolicy.open(url, inBackground: UserDefaults.standard.bool(forKey: Prefs.linksInBackground))
             }
-            let isAnchorInPage =
-                url.scheme == "about"
-                || (url.fragment != nil && baseURL.map { withoutFragment($0) == withoutFragment(url) } == true)
-            if isAnchorInPage {
-                decisionHandler(.allow)
-            } else {
-                let configuration = NSWorkspace.OpenConfiguration()
-                configuration.activates = !UserDefaults.standard.bool(forKey: Prefs.linksInBackground)
-                NSWorkspace.shared.open(url, configuration: configuration)
-                decisionHandler(.cancel)
-            }
+            decisionHandler(decision == .allow ? .allow : .cancel)
         }
     }
 }

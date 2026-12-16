@@ -38,7 +38,7 @@ struct FeedEntryColumn: View {
                     .tag(entry.id)
                     .contextMenu {
                         if let link = entry.entry.link {
-                            Button("Open in Browser") { NSWorkspace.shared.open(link) }
+                            Button("Open in Browser") { LinkPolicy.open(link) }
                             Button("Copy Link") { copy(link.absoluteString) }
                         }
                         Button(feeds.isRead(entry) ? "Mark as Unread" : "Mark as Read") {
@@ -50,6 +50,7 @@ struct FeedEntryColumn: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
                 FilterField(text: $model.readerSearch, prompt: "Filter titles")
+                if let error = feeds.loadError { ErrorBanner(message: error) { feeds.loadError = nil } }
                 if let error = feeds.refreshError { ErrorBanner(message: error) { feeds.refreshError = nil } }
             }
         }
@@ -154,7 +155,7 @@ struct ArticleColumn: View {
                     }
                     .help("Copy the article's link")
                     Button {
-                        NSWorkspace.shared.open(link)
+                        LinkPolicy.open(link)
                     } label: {
                         Label("Open in Browser", systemImage: "safari")
                     }

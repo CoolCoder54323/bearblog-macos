@@ -87,7 +87,8 @@ struct FeedClient: Sendable {
                 type.contains("rss") || type.contains("atom") || type.contains("xml"),
                 let href = attribute("href", in: tag)?.replacingOccurrences(of: "&amp;", with: "&")
             else { return nil }
-            return URL(string: href, relativeTo: base)?.absoluteURL
+            guard let url = URL(string: href, relativeTo: base)?.absoluteURL, url.isWebPage else { return nil }
+            return url
         }
     }
 

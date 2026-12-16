@@ -42,6 +42,23 @@ struct PostDraft: Equatable, Codable, Sendable {
         tags.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
 
+    /// After saving `before`: what Bear returned, plus whatever was edited since the save started.
+    func rebased(from before: PostDraft, onto saved: PostDraft) -> PostDraft {
+        var result = saved
+        func keep<T: Equatable>(_ keyPath: WritableKeyPath<PostDraft, T>) {
+            if self[keyPath: keyPath] != before[keyPath: keyPath] { result[keyPath: keyPath] = self[keyPath: keyPath] }
+        }
+        for keyPath in [
+            \.title, \.content, \.slug, \.tags, \.alias, \.canonicalUrl, \.metaDescription, \.metaImage, \.className, \.lang
+        ] as [WritableKeyPath<PostDraft, String>] { keep(keyPath) }
+        for keyPath in [\.publish, \.isPage, \.discoverable] as [WritableKeyPath<PostDraft, Bool>] { keep(keyPath) }
+        if hasDate != before.hasDate || publishedDate != before.publishedDate {
+            result.hasDate = hasDate
+            result.publishedDate = publishedDate
+        }
+        return result
+    }
+
     /// Body for the API. With an `original`, only changed fields are sent (PATCH semantics);
     /// without one (new post), empty fields are left out so Bear fills in defaults.
     func input(comparedTo original: PostDraft?) -> PostInput {
