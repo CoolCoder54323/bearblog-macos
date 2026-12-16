@@ -12,7 +12,7 @@ enum FeedParser {
 
         guard delegate.isFeed else { throw FeedError.notAFeed }
         let site = delegate.siteLink.flatMap { URL(string: $0, relativeTo: baseURL)?.absoluteURL }
-        return ParsedFeed(title: delegate.feedTitle, siteURL: site, subtitle: delegate.feedSubtitle, entries: delegate.entries)
+        return ParsedFeed(title: delegate.feedTitle, siteURL: site, entries: delegate.entries)
     }
 }
 
@@ -62,7 +62,6 @@ private final class FeedDelegate: NSObject, XMLParserDelegate {
     let baseURL: URL?
     var feedTitle = ""
     var siteLink: String?
-    var feedSubtitle: String?
     var entries: [FeedEntry] = []
     var isFeed = false
 
@@ -126,46 +125,59 @@ private final class FeedDelegate: NSObject, XMLParserDelegate {
         case "item", "entry":
             if let draft { finish(draft) }
             draft = nil
+            return
         case "image":
             inImage = false
         case "source":
             inSource = false
-        case "title":
-            if inImage || inSource { break }
-            if draft != nil { draft?.title = value } else if feedTitle.isEmpty { feedTitle = value }
-        case "link":
-            // RSS style: <link>https://...</link>
-            guard !value.isEmpty else { break }
-            if draft != nil {
-                if draft?.link == nil { draft?.link = value }
-            } else if !inImage && siteLink == nil {
-                siteLink = value
-            }
-        case "guid", "id":
-            if draft != nil, !inSource, !value.isEmpty { draft?.id = value }
-        case "pubDate", "published", "dc:date":
-            if !value.isEmpty { draft?.published = value }
-        case "updated":
-            if !value.isEmpty { draft?.updated = value }
-        case "description":
-            if draft != nil {
-                if !value.isEmpty { draft?.summary = value }
-            } else if !inImage, feedSubtitle == nil, !value.isEmpty {
-                feedSubtitle = value // RSS channel description
-            }
-        case "summary":
-            if draft != nil, !value.isEmpty { draft?.summary = value }
-        case "subtitle":
-            if draft == nil, !value.isEmpty { feedSubtitle = value }
-        case "content:encoded", "content":
-            if draft != nil, !value.isEmpty { draft?.content = value }
-        case "name":
-            if inAuthor, !value.isEmpty { draft?.author = value }
         case "author":
             inAuthor = false
-            if !value.isEmpty { draft?.author = value }
+        default:
+            break
+        }
+
+        guard !value.isEmpty else { return }
+        if draft != nil {
+            readEntryElement(elementName, value)
+        } else if !inImage {
+            readChannelElement(elementName, value)
+        }
+    }
+
+    private func readEntryElement(_ name: String, _ value: String) {
+        switch name {
+        case "title":
+            if !inImage, !inSource { draft?.title = value }
+        case "link":
+            // RSS style: <link>https://...</link>
+            if draft?.link == nil { draft?.link = value }
+        case "guid", "id":
+            if !inSource { draft?.id = value }
+        case "pubDate", "published", "dc:date":
+            draft?.published = value
+        case "updated":
+            draft?.updated = value
+        case "description", "summary":
+            draft?.summary = value
+        case "content:encoded", "content":
+            draft?.content = value
+        case "name":
+            if inAuthor { draft?.author = value }
+        case "author":
+            draft?.author = value
         case "dc:creator":
-            if !value.isEmpty, draft?.author == nil { draft?.author = value }
+            if draft?.author == nil { draft?.author = value }
+        default:
+            break
+        }
+    }
+
+    private func readChannelElement(_ name: String, _ value: String) {
+        switch name {
+        case "title":
+            if !inSource, feedTitle.isEmpty { feedTitle = value }
+        case "link":
+            if siteLink == nil { siteLink = value }
         default:
             break
         }
@@ -175,14 +187,15 @@ private final class FeedDelegate: NSObject, XMLParserDelegate {
         let id = draft.id ?? draft.link ?? draft.title
         guard !id.isEmpty else { return }
         let link = draft.link.flatMap { URL(string: $0, relativeTo: baseURL)?.absoluteURL }
-        entries.append(FeedEntry(
-            id: id,
-            title: draft.title,
-            link: link,
-            published: FeedDate.parse(draft.published ?? draft.updated),
-            summary: draft.summary,
-            contentHTML: draft.content,
-            author: draft.author
-        ))
+        entries.append(
+            FeedEntry(
+                id: id,
+                title: draft.title,
+                link: link,
+                published: FeedDate.parse(draft.published ?? draft.updated),
+                summary: draft.summary,
+                contentHTML: draft.content,
+                author: draft.author
+            ))
     }
 }

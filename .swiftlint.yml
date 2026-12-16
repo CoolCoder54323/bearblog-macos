@@ -1,0 +1,46 @@
+# Formatting is swift-format's job (.swift-format); SwiftLint looks for risky or overgrown code.
+included:
+  - Sources
+  - Tests
+  - Tools/make-icon.swift
+
+disabled_rules:
+  # Formatting, where SwiftLint and swift-format would disagree.
+  - comma
+  - closure_parameter_position
+  - opening_brace
+  - statement_position
+  - switch_case_alignment
+  - trailing_comma
+  - vertical_parameter_alignment
+  # Two trailing closures read fine in SwiftUI (Button, confirmationDialog…).
+  - multiple_closures_with_trailing_closure
+  # String(decoding:as:) is on purpose: a page that isn't valid UTF-8 should still be read.
+  - optional_data_string_conversion
+
+opt_in_rules:
+  - contains_over_filter_count
+  - contains_over_filter_is_empty
+  - empty_count
+  - empty_string
+  - fatal_error_message
+  - first_where
+  - last_where
+  - sorted_first_last
+  - unhandled_throwing_task
+  - weak_delegate
+
+line_length:
+  warning: 160
+  ignores_multiline_strings: true # embedded CSS and XML
+identifier_name:
+  min_length: 1
+cyclomatic_complexity:
+  ignores_case_statements: true
+function_body_length:
+  warning: 80
+type_body_length:
+  warning: 400
+file_length:
+  warning: 600
+large_tuple: 3

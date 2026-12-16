@@ -75,3 +75,23 @@ struct PostDraft: Equatable, Codable, Sendable {
         return input
     }
 }
+
+// MARK: - Shown while writing
+
+extension PostDraft {
+    /// Approximation of the slug Bear generates from the title (the server has the final say).
+    var slugPreview: String {
+        let folded = title.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current).lowercased()
+        let dashed = folded.map { $0.isLetter || $0.isNumber ? String($0) : "-" }.joined()
+        return dashed.split(separator: "-").joined(separator: "-")
+    }
+
+    var wordCount: Int { content.split { $0.isWhitespace || $0.isNewline }.count }
+
+    /// Rough estimate: average silent reading speed is ~238 wpm (Brysbaert, 2019).
+    var readingTime: String {
+        let minutes = Double(wordCount) / 238
+        if wordCount == 0 { return "–" }
+        return minutes < 1 ? "< 1 min" : "≈ \(Int(minutes.rounded())) min"
+    }
+}

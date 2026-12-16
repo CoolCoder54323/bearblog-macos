@@ -1,113 +1,5 @@
 import SwiftUI
 
-/// `.local` is a post that exists only on this Mac so far; its key is a `DraftStore` key (`new-<UUID>`).
-enum PostSelection: Hashable { case post(String), local(String) }
-
-/// The post list for the current filter, shared by the list column and the editor column.
-@MainActor
-@Observable
-final class PostListStore {
-    private(set) var client: BearClient?
-    private(set) var status: PostStatus?
-    private(set) var isPage = false
-    var posts: [Post] = []
-    var nextPage: Int?
-    var total: Int?
-    var loading = false
-    var error: String?
-    var selection: PostSelection?
-    var search = ""
-
-    /// Switches to a filter; reloads only when it changed.
-    func show(client: BearClient, status: PostStatus?, isPage: Bool) async {
-        let changed = self.client !== client || self.status != status || self.isPage != isPage
-        guard changed || posts.isEmpty else { return }
-        if changed {
-            posts = []
-            selection = nil
-            search = ""
-        }
-        self.client = client
-        self.status = status
-        self.isPage = isPage
-        await reload()
-    }
-
-    func reset() {
-        client = nil
-        posts = []
-        selection = nil
-        nextPage = nil
-        total = nil
-    }
-
-    func reload() async {
-        guard let client else { return }
-        loading = true
-        error = nil
-        defer { loading = false }
-        do {
-            let page = try await client.listPosts(page: 1, status: status, isPage: isPage)
-            posts = page.posts
-            nextPage = page.nextPage
-            total = page.count
-        } catch {
-            self.error = error.localizedDescription
-        }
-    }
-
-    func loadMore() async {
-        guard let client, let next = nextPage else { return }
-        loading = true
-        defer { loading = false }
-        do {
-            let page = try await client.listPosts(page: next, status: status, isPage: isPage)
-            let known = Set(posts.map(\.uid))
-            posts += page.posts.filter { !known.contains($0.uid) }
-            nextPage = page.nextPage
-        } catch {
-            self.error = error.localizedDescription
-        }
-    }
-
-    func saved(_ post: Post) {
-        var summary = post
-        summary.content = nil
-        if let index = posts.firstIndex(where: { $0.uid == post.uid }) {
-            posts[index] = summary
-        } else {
-            posts.insert(summary, at: 0)
-            total = total.map { $0 + 1 }
-        }
-        selection = .post(post.uid)
-    }
-
-    func deleted(_ uid: String) {
-        posts.removeAll { $0.uid == uid }
-        total = total.map { $0 - 1 }
-        if selection == .post(uid) { selection = nil }
-    }
-
-    func delete(_ post: Post) async {
-        guard let client else { return }
-        do {
-            try await client.deletePost(uid: post.uid)
-            deleted(post.uid)
-        } catch {
-            self.error = error.localizedDescription
-        }
-    }
-
-    func setPublished(_ post: Post, _ publish: Bool) async {
-        guard let client else { return }
-        do {
-            saved(try await client.updatePost(uid: post.uid, PostInput(publish: publish)))
-        } catch {
-            self.error = error.localizedDescription
-        }
-    }
-}
-
 struct PostListColumn: View {
     let client: BearClient
     let status: PostStatus?
@@ -182,13 +74,21 @@ struct PostListColumn: View {
         .navigationSubtitle(store.total.map { "\($0) total" } ?? "")
         .toolbar {
             ToolbarItemGroup {
-                Button { Task { await store.reload() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
-                    .keyboardShortcut("r")
-                    .disabled(store.loading)
-                    .help("Reload the list (⌘R)")
-                Button { store.selection = .local(DraftStore.makeNewKey()) } label: { Label(isPage ? "New Page" : "New Post", systemImage: "square.and.pencil") }
-                    .keyboardShortcut("n")
-                    .help(isPage ? "Write a new page (⌘N)" : "Write a new post (⌘N)")
+                Button {
+                    Task { await store.reload() }
+                } label: {
+                    Label("Refresh", systemImage: "arrow.clockwise")
+                }
+                .keyboardShortcut("r")
+                .disabled(store.loading)
+                .help("Reload the list (⌘R)")
+                Button {
+                    store.selection = .local(DraftStore.makeNewKey())
+                } label: {
+                    Label(isPage ? "New Page" : "New Post", systemImage: "square.and.pencil")
+                }
+                .keyboardShortcut("n")
+                .help(isPage ? "Write a new page (⌘N)" : "Write a new post (⌘N)")
             }
         }
         .task(id: "\(status?.rawValue ?? "all")-\(isPage)") {
@@ -244,13 +144,17 @@ struct PostDetailColumn: View {
         let store = model.posts
         switch store.selection {
         case .post(let uid):
-            PostEditorView(client: client, uid: uid, draftKey: uid, defaultIsPage: store.isPage,
-                           onSaved: store.saved, onDeleted: store.deleted)
-                .id(uid)
+            PostEditorView(
+                client: client, uid: uid, draftKey: uid, defaultIsPage: store.isPage,
+                onSaved: store.saved, onDeleted: store.deleted
+            )
+            .id(uid)
         case .local(let key):
-            PostEditorView(client: client, uid: nil, draftKey: key, defaultIsPage: store.isPage,
-                           onSaved: store.saved, onDeleted: store.deleted)
-                .id(key)
+            PostEditorView(
+                client: client, uid: nil, draftKey: key, defaultIsPage: store.isPage,
+                onSaved: store.saved, onDeleted: store.deleted
+            )
+            .id(key)
         case nil:
             ContentUnavailableView {
                 Label("No selection", systemImage: "doc.text")

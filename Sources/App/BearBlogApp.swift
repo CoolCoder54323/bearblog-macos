@@ -12,7 +12,7 @@ struct BearBlogApp: App {
             RootView()
                 .environment(model)
                 .environment(feeds)
-                .frame(minWidth: 1120, minHeight: 600)  // sidebar 200 + list 280 + editor/preview 2×200 + inspector 240
+                .frame(minWidth: 1120, minHeight: 600) // sidebar 200 + list 280 + editor/preview 2×200 + inspector 240
         }
         .windowToolbarStyle(.unified)
         .commands {
@@ -103,8 +103,9 @@ struct RootView: View {
                 case .reader: EmptyView()
                 }
             } else {
-                ContentUnavailableView("Not signed in", systemImage: "person.crop.circle.badge.questionmark",
-                                       description: Text("Connect your Bear blog to manage posts, media and settings."))
+                ContentUnavailableView(
+                    "Not signed in", systemImage: "person.crop.circle.badge.questionmark",
+                    description: Text("Connect your Bear blog to manage posts, media and settings."))
             }
         }
     }
@@ -145,44 +146,45 @@ struct SidebarView: View {
         List(selection: $model.section) {
             Section {
                 if blogExpanded {
-                Label("All Posts", systemImage: "doc.text").tag(SidebarItem.posts(nil))
-                Label("Drafts", systemImage: "pencil.line").tag(SidebarItem.posts(.draft))
-                Label("Published", systemImage: "checkmark.circle").tag(SidebarItem.posts(.published))
-                Label("Scheduled", systemImage: "calendar.badge.clock").tag(SidebarItem.posts(.scheduled))
-                Label("Pages", systemImage: "doc.richtext").tag(SidebarItem.pages)
-                Label("Media", systemImage: "photo.on.rectangle").tag(SidebarItem.media)
-                Label("Blog Settings", systemImage: "gearshape").tag(SidebarItem.settings)
+                    Label("All Posts", systemImage: "doc.text").tag(SidebarItem.posts(nil))
+                    Label("Drafts", systemImage: "pencil.line").tag(SidebarItem.posts(.draft))
+                    Label("Published", systemImage: "checkmark.circle").tag(SidebarItem.posts(.published))
+                    Label("Scheduled", systemImage: "calendar.badge.clock").tag(SidebarItem.posts(.scheduled))
+                    Label("Pages", systemImage: "doc.richtext").tag(SidebarItem.pages)
+                    Label("Media", systemImage: "photo.on.rectangle").tag(SidebarItem.media)
+                    Label("Blog Settings", systemImage: "gearshape").tag(SidebarItem.settings)
                 }
             } header: {
-                CollapsibleHeader(title: model.client == nil ? "Blog" : "\(model.subdomain).bearblog.dev",
-                                  isExpanded: $blogExpanded)
+                CollapsibleHeader(
+                    title: model.client == nil ? "Blog" : "\(model.subdomain).bearblog.dev",
+                    isExpanded: $blogExpanded)
             }
 
             Section {
                 if feedsExpanded {
-                Label("All Feeds", systemImage: "dot.radiowaves.up.forward")
-                    .badge(showBadges ? feeds.unreadCount() : 0)
-                    .tag(SidebarItem.reader(nil))
-                ForEach(feeds.subscriptions) { subscription in
-                    Label(subscription.title, systemImage: "newspaper")
-                        .lineLimit(1)
-                        .badge(showBadges ? feeds.unreadCount(for: subscription.id) : 0)
-                        .tag(SidebarItem.reader(subscription.id))
-                        .help(subscription.feedURL.absoluteString)
-                        .contextMenu {
-                            Button("Refresh") { Task { await feeds.reload(subscription) } }
-                            if let site = subscription.siteURL {
-                                Button("Open Website") { NSWorkspace.shared.open(site) }
+                    Label("All Feeds", systemImage: "dot.radiowaves.up.forward")
+                        .badge(showBadges ? feeds.unreadCount() : 0)
+                        .tag(SidebarItem.reader(nil))
+                    ForEach(feeds.subscriptions) { subscription in
+                        Label(subscription.title, systemImage: "newspaper")
+                            .lineLimit(1)
+                            .badge(showBadges ? feeds.unreadCount(for: subscription.id) : 0)
+                            .tag(SidebarItem.reader(subscription.id))
+                            .help(subscription.feedURL.absoluteString)
+                            .contextMenu {
+                                Button("Refresh") { Task { await feeds.reload(subscription) } }
+                                if let site = subscription.siteURL {
+                                    Button("Open Website") { NSWorkspace.shared.open(site) }
+                                }
+                                Button("Copy Feed URL") { copy(subscription.feedURL.absoluteString) }
+                                Divider()
+                                Button("Mark All as Read") { feeds.markAllRead(feedID: subscription.id) }
+                                Button("Unsubscribe", role: .destructive) {
+                                    if model.section == .reader(subscription.id) { model.section = .reader(nil) }
+                                    feeds.remove(subscription)
+                                }
                             }
-                            Button("Copy Feed URL") { copy(subscription.feedURL.absoluteString) }
-                            Divider()
-                            Button("Mark All as Read") { feeds.markAllRead(feedID: subscription.id) }
-                            Button("Unsubscribe", role: .destructive) {
-                                if model.section == .reader(subscription.id) { model.section = .reader(nil) }
-                                feeds.remove(subscription)
-                            }
-                        }
-                }
+                    }
                 }
             } header: {
                 CollapsibleHeader(title: "Feeds", isExpanded: $feedsExpanded)
@@ -194,8 +196,12 @@ struct SidebarView: View {
         .toolbar {
             // Sits beside the sidebar toggle, like Notes' "New Folder" button.
             ToolbarItem {
-                Button { showingAddFeed = true } label: { AddFeedIcon() }
-                    .help("Add a feed or blog to read")
+                Button {
+                    showingAddFeed = true
+                } label: {
+                    AddFeedIcon()
+                }
+                .help("Add a feed or blog to read")
             }
         }
         .onChange(of: model.section) { model.entrySelection = nil }
@@ -213,7 +219,9 @@ struct SidebarView: View {
             if model.client != nil {
                 Menu {
                     Button("Open Blog") { if let c = model.client { NSWorkspace.shared.open(c.blogURL) } }
-                    Button("Open Dashboard") { if let c = model.client { NSWorkspace.shared.open(URL(string: "https://bearblog.dev/\(c.subdomain)/dashboard/")!) } }
+                    Button("Open Dashboard") {
+                        if let c = model.client { NSWorkspace.shared.open(URL(string: "https://bearblog.dev/\(c.subdomain)/dashboard/")!) }
+                    }
                     Divider()
                     Button("Sign Out", role: .destructive) { model.signOut() }
                 } label: {
@@ -314,9 +322,13 @@ struct ErrorBanner: View {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
             Text(message).lineLimit(4).textSelection(.enabled)
             Spacer()
-            Button { onDismiss() } label: { Image(systemName: "xmark") }
-                .buttonStyle(.borderless)
-                .help("Dismiss")
+            Button {
+                onDismiss()
+            } label: {
+                Image(systemName: "xmark")
+            }
+            .buttonStyle(.borderless)
+            .help("Dismiss")
         }
         .font(.callout)
         .padding(8)
@@ -348,7 +360,8 @@ enum DebugSnapshot {
             // Main window to `path`; any other window (e.g. Settings) to `path-1.png`, `path-2.png`…
             for (index, window) in NSApp.windows.filter(\.isVisible).enumerated() {
                 guard let frameView = window.contentView?.superview,
-                      let rep = frameView.bitmapImageRepForCachingDisplay(in: frameView.bounds) else { continue }
+                    let rep = frameView.bitmapImageRepForCachingDisplay(in: frameView.bounds)
+                else { continue }
                 frameView.cacheDisplay(in: frameView.bounds, to: rep)
                 let out = index == 0 ? path : path.replacingOccurrences(of: ".png", with: "-\(index).png")
                 try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out))

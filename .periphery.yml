@@ -1,0 +1,5 @@
+# Unused code check. ./check.sh deadcode passes the index store that swiftc writes.
+# Models mirror the Bear API, so a decoded field the app doesn't read yet is fine.
+retain_codable_properties: true
+disable_update_check: true
+relative_results: true

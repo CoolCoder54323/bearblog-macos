@@ -13,7 +13,7 @@ actor BearClient {
 
     init(subdomain: String, apiKey: String, session: URLSession = .shared) throws {
         guard let clean = Self.normalize(subdomain: subdomain),
-              let base = URL(string: "https://bearblog.dev/\(clean)/api/v1/")
+            let base = URL(string: "https://bearblog.dev/\(clean)/api/v1/")
         else { throw BearError.invalidSubdomain }
         self.subdomain = clean
         self.apiKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -80,10 +80,6 @@ actor BearClient {
         var query = [URLQueryItem(name: "page", value: String(page))]
         if let type { query.append(.init(name: "type", value: type.rawValue)) }
         return try await send("GET", "media/", query: query)
-    }
-
-    func media(id: String) async throws -> MediaFile {
-        try await send("GET", "media/\(id)/")
     }
 
     /// Uploads one file as multipart/form-data in a field called `file`.
@@ -191,6 +187,8 @@ actor BearClient {
         let response: URLResponse
         do {
             (data, response) = try await session.data(for: request)
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError() // the view that asked went away; not something to show
         } catch {
             throw BearError.transport(error)
         }

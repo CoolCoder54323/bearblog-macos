@@ -19,10 +19,12 @@ func drawKaomoji(width: CGFloat, center: NSPoint) {
     let text = "ʕ•ᴥ•ʔ"
     let color = NSColor(red: 0.17, green: 0.15, blue: 0.13, alpha: 1)
     func attributed(_ size: CGFloat) -> NSAttributedString {
-        NSAttributedString(string: text, attributes: [
-            .font: NSFont.systemFont(ofSize: size, weight: .semibold),
-            .foregroundColor: color,
-        ])
+        NSAttributedString(
+            string: text,
+            attributes: [
+                .font: NSFont.systemFont(ofSize: size, weight: .semibold),
+                .foregroundColor: color
+            ])
     }
     let probe = attributed(100).size()
     let string = attributed(100 * width / probe.width)
@@ -32,9 +34,10 @@ func drawKaomoji(width: CGFloat, center: NSPoint) {
 }
 
 func render(_ px: Int) -> Data {
-    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: px, pixelsHigh: px, bitsPerSample: 8,
-                               samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                               colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    let rep = NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: px, pixelsHigh: px, bitsPerSample: 8,
+        samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+        colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
     rep.size = NSSize(width: 1024, height: 1024) // draw in 1024pt units at any pixel size
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
@@ -54,9 +57,11 @@ func render(_ px: Int) -> Data {
     NSGraphicsContext.restoreGraphicsState()
 
     // Warm paper gradient, like a Bear blog page.
-    NSGradient(colors: [NSColor(red: 1.0, green: 0.99, blue: 0.97, alpha: 1),
-                        NSColor(red: 0.95, green: 0.93, blue: 0.89, alpha: 1)])!
-        .draw(in: shape, angle: -90)
+    NSGradient(colors: [
+        NSColor(red: 1.0, green: 0.99, blue: 0.97, alpha: 1),
+        NSColor(red: 0.95, green: 0.93, blue: 0.89, alpha: 1)
+    ])!
+    .draw(in: shape, angle: -90)
     NSColor.black.withAlphaComponent(0.08).setStroke()
     shape.lineWidth = 2
     shape.stroke()
@@ -74,15 +79,15 @@ func render(_ px: Int) -> Data {
 }
 
 try? FileManager.default.removeItem(at: iconset)
-try! FileManager.default.createDirectory(at: iconset, withIntermediateDirectories: true)
+try FileManager.default.createDirectory(at: iconset, withIntermediateDirectories: true)
 for base in [16, 32, 128, 256, 512] {
-    try! render(base).write(to: iconset.appendingPathComponent("icon_\(base)x\(base).png"))
-    try! render(base * 2).write(to: iconset.appendingPathComponent("icon_\(base)x\(base)@2x.png"))
+    try render(base).write(to: iconset.appendingPathComponent("icon_\(base)x\(base).png"))
+    try render(base * 2).write(to: iconset.appendingPathComponent("icon_\(base)x\(base)@2x.png"))
 }
 let task = Process()
 task.executableURL = URL(fileURLWithPath: "/usr/bin/iconutil")
 task.arguments = ["-c", "icns", iconset.path, "-o", output.path]
-try! task.run()
+try task.run()
 task.waitUntilExit()
-try! render(1024).write(to: root.appendingPathComponent("build/AppIcon-preview.png"))
+try render(1024).write(to: root.appendingPathComponent("build/AppIcon-preview.png"))
 print(task.terminationStatus == 0 ? "Wrote \(output.path)" : "iconutil failed")

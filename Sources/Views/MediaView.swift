@@ -47,6 +47,8 @@ final class MediaLibrary {
             files = page.media
             nextPage = page.nextPage
             total = page.count
+        } catch is CancellationError {
+            // The view went away; it loads again when it comes back.
         } catch {
             self.error = error.localizedDescription
         }
@@ -174,12 +176,18 @@ struct MediaGridColumn: View {
                     Divider()
                     Toggle("Keep original size and format", isOn: $keepOriginal)
                 } label: {
-                    Label("Options", systemImage: library.type == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                    Label(
+                        "Options",
+                        systemImage: library.type == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
                 }
                 .help("Filter by type and upload options")
-                Button { Task { await library.reload() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
-                    .keyboardShortcut("r")
-                    .help("Reload media (⌘R)")
+                Button {
+                    Task { await library.reload() }
+                } label: {
+                    Label("Refresh", systemImage: "arrow.clockwise")
+                }
+                .keyboardShortcut("r")
+                .help("Reload media (⌘R)")
                 Button {
                     let urls = MediaLibrary.chooseFiles()
                     Task { await library.upload(urls, raw: keepOriginal) }
@@ -192,8 +200,10 @@ struct MediaGridColumn: View {
         }
         .task { await library.show(client: client) }
         .onChange(of: library.type) { Task { await library.reload() } }
-        .confirmationDialog("Delete “\(pendingDelete?.name ?? "file")” for good?",
-                            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })) {
+        .confirmationDialog(
+            "Delete “\(pendingDelete?.name ?? "file")” for good?",
+            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })
+        ) {
             Button("Delete", role: .destructive) {
                 if let file = pendingDelete { Task { await library.delete(file) } }
             }
@@ -240,16 +250,32 @@ struct MediaDetailColumn: View {
             .navigationTitle(file.name ?? "File")
             .toolbar {
                 ToolbarItemGroup {
-                    Button { copy(file.url) } label: { Label("Copy URL", systemImage: "link") }
-                        .help("Copy the file's URL")
-                    Button { copy(file.markdown) } label: { Label("Copy Markdown", systemImage: "text.badge.plus") }
-                        .help("Copy a Markdown snippet to paste into a post")
-                    if let url = URL(string: file.url) {
-                        Button { NSWorkspace.shared.open(url) } label: { Label("Open in Browser", systemImage: "safari") }
-                            .help("Open the file in your browser")
+                    Button {
+                        copy(file.url)
+                    } label: {
+                        Label("Copy URL", systemImage: "link")
                     }
-                    Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", systemImage: "trash") }
-                        .help("Delete this file for good")
+                    .help("Copy the file's URL")
+                    Button {
+                        copy(file.markdown)
+                    } label: {
+                        Label("Copy Markdown", systemImage: "text.badge.plus")
+                    }
+                    .help("Copy a Markdown snippet to paste into a post")
+                    if let url = URL(string: file.url) {
+                        Button {
+                            NSWorkspace.shared.open(url)
+                        } label: {
+                            Label("Open in Browser", systemImage: "safari")
+                        }
+                        .help("Open the file in your browser")
+                    }
+                    Button(role: .destructive) {
+                        confirmDelete = true
+                    } label: {
+                        Label("Delete", systemImage: "trash")
+                    }
+                    .help("Delete this file for good")
                 }
             }
             .confirmationDialog("Delete “\(file.name ?? "file")” for good?", isPresented: $confirmDelete) {
@@ -282,10 +308,10 @@ struct MediaTile: View {
                         Image(systemName: icon).font(.largeTitle).foregroundStyle(.secondary)
                     }
                 }
-            .frame(height: 90)
-            .frame(maxWidth: .infinity)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? Color.accentColor : .clear, lineWidth: 3))
+                .frame(height: 90)
+                .frame(maxWidth: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? Color.accentColor : .clear, lineWidth: 3))
             Text(file.name ?? file.url).font(.caption).lineLimit(1).truncationMode(.middle)
         }
         .contentShape(Rectangle())

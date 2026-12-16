@@ -34,14 +34,11 @@ struct FeedEntry: Identifiable, Codable, Hashable, Sendable {
 struct ParsedFeed: Sendable {
     var title: String
     var siteURL: URL?
-    /// The blog's tagline: Atom `<subtitle>` or the RSS channel `<description>`.
-    var subtitle: String?
     var entries: [FeedEntry]
 
-    init(title: String, siteURL: URL? = nil, subtitle: String? = nil, entries: [FeedEntry] = []) {
+    init(title: String, siteURL: URL? = nil, entries: [FeedEntry] = []) {
         self.title = title
         self.siteURL = siteURL
-        self.subtitle = subtitle
         self.entries = entries
     }
 }

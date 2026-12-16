@@ -100,6 +100,8 @@ final class BlogSettingsStore {
             original = BlogFields(settings)
             fields = original
             lastModified = settings.lastModified
+        } catch is CancellationError {
+            // The view went away; it loads again when it comes back.
         } catch {
             self.error = error.localizedDescription
         }
@@ -150,9 +152,13 @@ struct SettingsTabColumn: View {
         .navigationSubtitle(store.lastModified.map { "Modified \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "")
         .toolbar {
             ToolbarItem {
-                Button { Task { await store.load() } } label: { Label("Reload", systemImage: "arrow.clockwise") }
-                    .disabled(store.loading)
-                    .help(store.isDirty ? "Reload from Bear (discards unsaved changes)" : "Reload settings from Bear")
+                Button {
+                    Task { await store.load() }
+                } label: {
+                    Label("Reload", systemImage: "arrow.clockwise")
+                }
+                .disabled(store.loading)
+                .help(store.isDirty ? "Reload from Bear (discards unsaved changes)" : "Reload settings from Bear")
             }
         }
         .task { await store.show(client: client) }
@@ -180,9 +186,11 @@ struct SettingsEditorColumn: View {
             case .home:
                 HSplitView {
                     code($store.fields.content)
-                    HTMLView(html: PreviewDocument.wrap(title: "", body: MarkdownRenderer.shared.render(store.fields.content, hardBreaks: true)),
-                             baseURL: client.blogURL)
-                        .frame(minWidth: 240)
+                    HTMLView(
+                        html: PreviewDocument.wrap(title: "", body: MarkdownRenderer.shared.render(store.fields.content, hardBreaks: true)),
+                        baseURL: client.blogURL
+                    )
+                    .frame(minWidth: 240)
                 }
             case .nav:
                 code($store.fields.nav, hint: "Markdown links, e.g. [Home](/) [Blog](/blog/)")
@@ -197,9 +205,13 @@ struct SettingsEditorColumn: View {
         .toolbar {
             ToolbarItemGroup {
                 if store.savedNote { Text("Saved").foregroundStyle(.secondary) }
-                Button { store.fields = store.original } label: { Label("Revert", systemImage: "arrow.uturn.backward") }
-                    .disabled(!store.isDirty)
-                    .help("Discard unsaved changes")
+                Button {
+                    store.fields = store.original
+                } label: {
+                    Label("Revert", systemImage: "arrow.uturn.backward")
+                }
+                .disabled(!store.isDirty)
+                .help("Discard unsaved changes")
                 Button {
                     Task { await store.save() }
                 } label: {

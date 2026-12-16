@@ -17,7 +17,8 @@ extension String {
         for (entity, value) in entities {
             text = text.replacingOccurrences(of: entity, with: value)
         }
-        return text
+        return
+            text
             .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }

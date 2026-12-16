@@ -100,14 +100,21 @@ final class DraftStore {
 
     private static var encoder: JSONEncoder {
         let e = JSONEncoder()
-        e.dateEncodingStrategy = .iso8601
+        // Dates use the default (exact) number format: ISO 8601 drops fractions of a second, and then every
+        // restored draft would look older than the post on Bear.
         e.outputFormatting = [.prettyPrinted, .sortedKeys]
         return e
     }
 
     private static var decoder: JSONDecoder {
         let d = JSONDecoder()
-        d.dateDecodingStrategy = .iso8601
+        d.dateDecodingStrategy = .custom { decoder in
+            let container = try decoder.singleValueContainer()
+            if let seconds = try? container.decode(Double.self) { return Date(timeIntervalSinceReferenceDate: seconds) }
+            // Version 0.1.0 wrote ISO 8601 strings.
+            if let date = BearDate.parse(try container.decode(String.self)) { return date }
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unrecognised date")
+        }
         return d
     }
 }

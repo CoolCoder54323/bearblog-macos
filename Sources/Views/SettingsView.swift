@@ -111,9 +111,11 @@ private struct EditorSettings: View {
             Section("Local drafts") {
                 let drafts = model.drafts
                 LabeledContent("Unsaved edits kept on this Mac") {
-                    Text(drafts.items.isEmpty
-                         ? "None"
-                         : "\(drafts.items.count) · \(ByteCountFormatter.string(fromByteCount: Int64(drafts.byteCount), countStyle: .file))")
+                    Text(
+                        drafts.items.isEmpty
+                            ? "None"
+                            : "\(drafts.items.count) · \(ByteCountFormatter.string(fromByteCount: Int64(drafts.byteCount), countStyle: .file))"
+                    )
                 }
                 HStack {
                     Button("Show in Finder") { if let folder = drafts.folder { NSWorkspace.shared.activateFileViewerSelecting([folder]) } }
@@ -122,8 +124,10 @@ private struct EditorSettings: View {
                     Button("Clear All…", role: .destructive) { confirmClear = true }
                         .disabled(drafts.items.isEmpty)
                 }
-                Text("Edits you haven't saved to Bear are stored here and removed once saved. Drafts older than 30 days are removed automatically.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text(
+                    "Edits you haven't saved to Bear are stored here and removed once saved. Drafts older than 30 days are removed automatically."
+                )
+                .font(.caption).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
@@ -199,7 +203,9 @@ private struct AccountSettings: View {
                 LabeledContent("User-Agent", value: client.userAgent)
                 HStack {
                     Button("Open Blog") { NSWorkspace.shared.open(client.blogURL) }
-                    Button("Manage API Keys") { NSWorkspace.shared.open(URL(string: "https://bearblog.dev/\(client.subdomain)/dashboard/settings/")!) }
+                    Button("Manage API Keys") {
+                        NSWorkspace.shared.open(URL(string: "https://bearblog.dev/\(client.subdomain)/dashboard/settings/")!)
+                    }
                     Spacer()
                     Button("Sign Out…", role: .destructive) { confirmSignOut = true }
                 }
@@ -227,9 +233,13 @@ struct FilterField: View {
             TextField(prompt, text: $text)
                 .textFieldStyle(.plain)
             if !text.isEmpty {
-                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
-                    .buttonStyle(.borderless)
-                    .help("Clear filter")
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                }
+                .buttonStyle(.borderless)
+                .help("Clear filter")
             }
         }
         .padding(.horizontal, 8)

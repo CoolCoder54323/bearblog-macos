@@ -23,7 +23,34 @@ Full Xcode isn't required. See [SDK selection](#sdk-selection).
 The script compiles every file in `Sources/` in one `swiftc` call, writes `Info.plist`, copies `Resources/`
 into the bundle and signs it ad hoc.
 
+The [`Makefile`](Makefile) has shortcuts for these and for the checks below: run `make` to list them, for example
+`make run`, `make test` or `make fix`.
+
 Set the version with an environment variable: `VERSION=1.2.0 ./build.sh dist` (default `1.0`).
+
+## Tests and quality gates
+
+```sh
+./check.sh           # everything CI checks
+./check.sh test      # just the tests and coverage
+./check.sh fix       # reformat the code
+```
+
+| Check | Tool | Fails when |
+|---|---|---|
+| `format` | swift-format (ships with the command line tools) | a file isn't formatted |
+| `lint` | [SwiftLint](https://github.com/realm/SwiftLint) | any rule in `.swiftlint.yml` is broken |
+| `build` | swiftc | the compiler gives a warning |
+| `deadcode` | [Periphery](https://github.com/peripheryapp/periphery) | code is never used |
+| `test` | Swift Testing and llvm-cov | a test fails, or line coverage drops below 90% |
+
+SwiftLint and Periphery are optional locally: if they aren't installed, `check.sh` skips them and CI still runs
+them. Homebrew only installs SwiftLint with full Xcode; without it, use the `portable_swiftlint.zip` from its releases.
+
+Tests live in `Tests/` and compile with `swiftc`, like the app. They use a fake server and temporary folders, so they
+never touch the network, your blog or your saved data. Coverage counts the API, feeds, drafts and Markdown code. SwiftUI
+views, the app entry point, `AppModel`, the Keychain and the web view aren't tested or counted; to cover another
+file, add it to `TESTED` in `check.sh`.
 
 ## SDK selection
 
@@ -64,8 +91,8 @@ SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" NOTARY_PROFILE=bear
 
 Two GitHub Actions workflows live in [`.github/workflows`](.github/workflows):
 
-- **CI** (`ci.yml`) builds the debug and release configurations on every push to `main` and every pull request.
-- **Release** (`release.yml`) runs when you push a tag starting with `v`. It builds the universal app, packages
+- **CI** (`ci.yml`) runs each check in `check.sh` as its own job, plus a release build, on each push to `main` and each pull request.
+- **Release** (`release.yml`) runs when you push a tag starting with `v`. It runs the tests, builds the universal app, packages
   the DMG and zip, and publishes a GitHub release with both attached and generated release notes.
 
 To publish a release:
