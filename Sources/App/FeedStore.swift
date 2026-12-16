@@ -38,10 +38,13 @@ final class FeedStore {
     private(set) var readIDs: Set<String> = []
     private(set) var isRefreshing = false
     var refreshError: String?
+    /// Set when the saved feeds couldn't be read at launch.
+    var loadError: String?
 
     private let client: FeedClient
     private let fileURL: URL
     private var hasRefreshedThisLaunch = false
+    private var canSave = true
 
     private struct Snapshot: Codable {
         var subscriptions: [Subscription]
@@ -227,15 +230,35 @@ final class FeedStore {
     }
 
     private func load() {
-        guard let data = try? Data(contentsOf: fileURL),
-            let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data)
-        else { return }
-        subscriptions = snapshot.subscriptions
-        entries = snapshot.entries
-        readIDs = Set(snapshot.readIDs)
+        guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
+        do {
+            let snapshot = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: fileURL))
+            subscriptions = snapshot.subscriptions
+            entries = snapshot.entries.map { item in
+                var item = item
+                if item.entry.link?.isWebPage == false { item.entry.link = nil } // saved before the parser checked links
+                return item
+            }
+            readIDs = Set(snapshot.readIDs)
+        } catch {
+            setDamagedFileAside()
+        }
+    }
+
+    /// Keeps a file we can't read: the next save would otherwise replace every subscription with an empty list.
+    private func setDamagedFileAside() {
+        let copy = fileURL.deletingLastPathComponent().appendingPathComponent("reader-damaged-\(Int(Date().timeIntervalSince1970)).json")
+        do {
+            try FileManager.default.moveItem(at: fileURL, to: copy)
+            loadError = "Your feeds couldn't be read, so the list starts empty. The old file is kept at \(copy.path)"
+        } catch {
+            canSave = false
+            loadError = "Your feeds couldn't be read. Changes to feeds won't be saved. The file is at \(fileURL.path)"
+        }
     }
 
     private func save() {
+        guard canSave else { return }
         let snapshot = Snapshot(subscriptions: subscriptions, entries: entries, readIDs: Array(readIDs))
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
         try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)

@@ -11,7 +11,7 @@ enum FeedParser {
         _ = parser.parse() // lenient: keep whatever was read before an error
 
         guard delegate.isFeed else { throw FeedError.notAFeed }
-        let site = delegate.siteLink.flatMap { URL(string: $0, relativeTo: baseURL)?.absoluteURL }
+        let site = delegate.siteLink.flatMap(delegate.webPage)
         return ParsedFeed(title: delegate.feedTitle, siteURL: site, entries: delegate.entries)
     }
 }
@@ -183,10 +183,16 @@ private final class FeedDelegate: NSObject, XMLParserDelegate {
         }
     }
 
+    /// Feeds can link to anything; only web pages are kept.
+    func webPage(_ link: String) -> URL? {
+        guard let url = URL(string: link, relativeTo: baseURL)?.absoluteURL, url.isWebPage else { return nil }
+        return url
+    }
+
     private func finish(_ draft: Draft) {
         let id = draft.id ?? draft.link ?? draft.title
         guard !id.isEmpty else { return }
-        let link = draft.link.flatMap { URL(string: $0, relativeTo: baseURL)?.absoluteURL }
+        let link = draft.link.flatMap(webPage)
         entries.append(
             FeedEntry(
                 id: id,

@@ -231,4 +231,28 @@ struct FeedStoreTests {
         try store.subscribe(feedURL: feedURL, feed: ParsedFeed(title: "Blog", siteURL: site, entries: entries))
         #expect(store.entries.map(store.sourceLabel) == ["Blog", "other.dev"])
     }
+
+    /// It used to start empty and then save over the old file, losing every subscription.
+    @Test func keepsADamagedFileInsteadOfReplacingIt() throws {
+        let data = folder.url.appendingPathComponent("BearBlogMac")
+        try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
+        try Data("{ damaged".utf8).write(to: data.appendingPathComponent("reader.json"))
+
+        let store = store()
+        #expect(store.loadError != nil)
+        try store.subscribe(feedURL: feedURL, feed: feed("1"))
+
+        let copies = folder.files(in: "BearBlogMac").filter { $0.hasPrefix("reader-damaged") }
+        #expect(copies.count == 1)
+        #expect(try String(contentsOf: data.appendingPathComponent(copies[0]), encoding: .utf8) == "{ damaged")
+        #expect(self.store().subscriptions.count == 1)
+        #expect(self.store().loadError == nil)
+    }
+
+    @Test func dropsUnsafeLinksSavedByOlderVersions() throws {
+        var unsafe = feed("1")
+        unsafe.entries[0].link = URL(string: "smb://evil.example/share")
+        try store().subscribe(feedURL: feedURL, feed: unsafe)
+        #expect(store().entries.first?.entry.link == nil)
+    }
 }

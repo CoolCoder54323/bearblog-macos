@@ -186,7 +186,7 @@ struct SidebarView: View {
                             .contextMenu {
                                 Button("Refresh") { Task { await feeds.reload(subscription) } }
                                 if let site = subscription.siteURL {
-                                    Button("Open Website") { NSWorkspace.shared.open(site) }
+                                    Button("Open Website") { LinkPolicy.open(site) }
                                 }
                                 Button("Copy Feed URL") { copy(subscription.feedURL.absoluteString) }
                                 Divider()
