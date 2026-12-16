@@ -20,7 +20,15 @@ struct BearBlogApp: App {
         .commands {
             SidebarCommands()
             CommandGroup(replacing: .newItem) {}
-            CommandGroup(after: .appInfo) { CheckForUpdatesButton(updates: updates) }
+            CommandGroup(replacing: .appInfo) {
+                Button("About Bear Blog") {
+                    NSApplication.shared.orderFrontStandardAboutPanel(options: [
+                        .applicationVersion: updates.developmentBuild ?? updates.currentVersion
+                    ])
+                    NSApplication.shared.activate()
+                }
+                CheckForUpdatesButton(updates: updates)
+            }
         }
 
         Settings {
