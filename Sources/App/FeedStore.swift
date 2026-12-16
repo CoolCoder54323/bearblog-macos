@@ -39,7 +39,7 @@ final class FeedStore {
     private(set) var isRefreshing = false
     var refreshError: String?
 
-    private let client = FeedClient()
+    private let client: FeedClient
     private let fileURL: URL
     private var hasRefreshedThisLaunch = false
 
@@ -49,14 +49,18 @@ final class FeedStore {
         var readIDs: [String]
     }
 
-    init() {
-        var base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        #if DEBUG
-        // Lets screenshots and tests run against an empty or seeded store instead of the real one.
-        if let dir = ProcessInfo.processInfo.environment["BEARBLOG_DATA_DIR"] { base = URL(fileURLWithPath: dir) }
-        #endif
-        fileURL = base.appendingPathComponent("BearBlogMac/reader.json")
+    init(directory: URL = FeedStore.defaultDirectory, client: FeedClient = FeedClient()) {
+        self.client = client
+        fileURL = directory.appendingPathComponent("BearBlogMac/reader.json")
         load()
+    }
+
+    nonisolated static var defaultDirectory: URL {
+        #if DEBUG
+        // Lets screenshots run against an empty or seeded store instead of the real one.
+        if let dir = ProcessInfo.processInfo.environment["BEARBLOG_DATA_DIR"] { return URL(fileURLWithPath: dir) }
+        #endif
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     }
 
     // MARK: Reading

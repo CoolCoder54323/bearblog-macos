@@ -193,27 +193,11 @@ struct PostEditorView: View {
 
     // MARK: Inspector
 
-    /// Approximation of the slug Bear generates from the title (the server has the final say).
-    private var slugPreview: String {
-        let folded = draft.title.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current).lowercased()
-        let dashed = folded.map { $0.isLetter || $0.isNumber ? String($0) : "-" }.joined()
-        return dashed.split(separator: "-").joined(separator: "-")
-    }
-
     /// Save is blue (keeps the current state). The second button changes state:
     /// green = go live, indigo = schedule for later, orange = take it down.
     private var publishTint: Color {
         if draft.publish { return .orange }
         return draft.hasDate && draft.publishedDate > Date() ? .indigo : .green
-    }
-
-    private var wordCount: Int { draft.content.split { $0.isWhitespace || $0.isNewline }.count }
-
-    /// Rough estimate: average silent reading speed is ~238 wpm (Brysbaert, 2019).
-    private var readingTime: String {
-        let minutes = Double(wordCount) / 238
-        if wordCount == 0 { return "–" }
-        return minutes < 1 ? "< 1 min" : "≈ \(Int(minutes.rounded())) min"
     }
 
     private var inspector: some View {
@@ -242,7 +226,7 @@ struct PostEditorView: View {
                     .help("Lets the post appear on Bear’s discovery feed. Turn off to exclude it and hide its upvote button.")
             }
             Section("Post") {
-                TextField("Slug", text: $draft.slug, prompt: Text(slugPreview.isEmpty ? "from title" : slugPreview))
+                TextField("Slug", text: $draft.slug, prompt: Text(draft.slugPreview.isEmpty ? "from title" : draft.slugPreview))
                     .help(
                         "The post’s path, e.g. i-like-bears gives yourblog/i-like-bears. Generated from the title if empty. Paths like blog/i-like-bears work too."
                     )
@@ -272,8 +256,8 @@ struct PostEditorView: View {
                 Text("Hover over a field for a short explanation.").font(.caption)
             }
             Section("Stats") {
-                LabeledContent("Words") { Text("\(wordCount)") }
-                LabeledContent("Reading time") { Text(readingTime) }
+                LabeledContent("Words") { Text("\(draft.wordCount)") }
+                LabeledContent("Reading time") { Text(draft.readingTime) }
                     .help("Estimate at about 238 words per minute, the average adult silent reading speed for non-fiction.")
             }
             if let post {

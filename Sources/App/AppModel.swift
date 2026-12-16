@@ -8,11 +8,6 @@ enum SidebarItem: Hashable {
     case media
     case settings
     case reader(UUID?) // nil = all feeds
-
-    var needsBlog: Bool {
-        if case .reader = self { return false }
-        return true
-    }
 }
 
 /// Holds the signed-in blog and the state shared between each section's list and detail columns.

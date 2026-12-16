@@ -82,10 +82,6 @@ actor BearClient {
         return try await send("GET", "media/", query: query)
     }
 
-    func media(id: String) async throws -> MediaFile {
-        try await send("GET", "media/\(id)/")
-    }
-
     /// Uploads one file as multipart/form-data in a field called `file`.
     /// `raw` keeps the original size and format of images.
     func uploadMedia(fileURL: URL, raw: Bool = false) async throws -> MediaFile {
