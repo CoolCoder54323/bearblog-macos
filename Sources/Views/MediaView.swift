@@ -47,6 +47,8 @@ final class MediaLibrary {
             files = page.media
             nextPage = page.nextPage
             total = page.count
+        } catch is CancellationError {
+            // The view went away; it loads again when it comes back.
         } catch {
             self.error = error.localizedDescription
         }

@@ -191,6 +191,11 @@ final class FeedStore {
             }
         }
 
+        if Task.isCancelled {
+            hasRefreshedThisLaunch = false // signing in to another blog stops a refresh; the next one starts over
+            save()
+            return
+        }
         refreshError = failed.isEmpty ? nil : "Couldn't refresh: " + failed.joined(separator: ", ")
         save()
     }

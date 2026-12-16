@@ -314,6 +314,8 @@ struct PostEditorView: View {
                 }
             }
             loaded = true
+        } catch is CancellationError {
+            // The view went away; it loads again when it comes back.
         } catch {
             self.error = error.localizedDescription
         }

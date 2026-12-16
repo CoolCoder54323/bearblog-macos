@@ -100,6 +100,8 @@ final class BlogSettingsStore {
             original = BlogFields(settings)
             fields = original
             lastModified = settings.lastModified
+        } catch is CancellationError {
+            // The view went away; it loads again when it comes back.
         } catch {
             self.error = error.localizedDescription
         }

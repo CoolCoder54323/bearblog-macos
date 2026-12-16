@@ -15,7 +15,7 @@ cd "$(dirname "$0")"
 MIN_COVERAGE=90
 # Everything except SwiftUI views, the app entry point and the code tied to the real Keychain and web views.
 TESTED=(Sources/API/*.swift Sources/Feeds/*.swift
-        Sources/App/{DraftStore,FeedStore,MarkdownRenderer,StringHTML}.swift)
+        Sources/App/{DraftStore,FeedStore,MarkdownRenderer,PostListStore,StringHTML}.swift)
 
 SWIFT_PATHS=(Sources Tests Tools/make-icon.swift)
 OUT="build/check"

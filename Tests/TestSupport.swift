@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import os
 
 /// Entry point. SwiftPM normally generates this; `check.sh test` compiles the tests with swiftc alone.
 @main
@@ -13,6 +14,8 @@ final class StubServer: @unchecked Sendable {
         var status = 200
         var headers: [String: String] = [:]
         var body = ""
+        /// Seconds before the reply, to test slow and cancelled requests.
+        var delay: TimeInterval = 0
     }
 
     struct Received {
@@ -66,13 +69,14 @@ final class StubServer: @unchecked Sendable {
 private final class StubProtocol: URLProtocol {
     static let header = "X-Stub-Server"
     private static let lock = NSLock()
+    private let stopped = OSAllocatedUnfairLock(initialState: false)
     nonisolated(unsafe) private static var servers: [String: StubServer] = [:]
 
     static func register(_ server: StubServer, id: String) { lock.withLock { servers[id] = server } }
 
     override static func canInit(with request: URLRequest) -> Bool { true }
     override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func stopLoading() {}
+    override func stopLoading() { stopped.withLock { $0 = true } }
 
     override func startLoading() {
         let id = request.value(forHTTPHeaderField: Self.header) ?? ""
@@ -81,6 +85,13 @@ private final class StubProtocol: URLProtocol {
             return
         }
         let reply = server.answer(.init(request: request, body: readBody()))
+        guard reply.delay > 0 else { return send(reply, url: url) }
+        DispatchQueue.global().asyncAfter(deadline: .now() + reply.delay) { [self] in
+            if !stopped.withLock({ $0 }) { send(reply, url: url) }
+        }
+    }
+
+    private func send(_ reply: StubServer.Reply, url: URL) {
         guard let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: nil, headerFields: reply.headers) else {
             return
         }
