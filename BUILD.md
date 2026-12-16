@@ -91,7 +91,7 @@ SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" NOTARY_PROFILE=bear
 
 Two GitHub Actions workflows live in [`.github/workflows`](.github/workflows):
 
-- **CI** (`ci.yml`) runs each check in `check.sh` as its own job, plus a release build, on each push to `main` and each pull request.
+- **CI** (`ci.yml`) runs every check in `check.sh`, plus a release build, on each push to `main` and each pull request.
 - **Release** (`release.yml`) runs when you push a tag starting with `v`. It runs the tests, builds the universal app, packages
   the DMG and zip, and publishes a GitHub release with both attached and generated release notes.
 

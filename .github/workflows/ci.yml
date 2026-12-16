@@ -12,8 +12,8 @@ concurrency:
 permissions:
   contents: read
 
-# One job per check, so each shows up separately on a pull request and one push reports every problem.
-# Format and Lint only read the code, so they run on Linux: Mac runners are scarce and can take minutes to start.
+# GitHub's Mac runners are scarce: jobs can wait minutes for one, or be dropped. So everything that needs a Mac
+# shares one job, and Format and Lint, which only read the code, run on Linux.
 # Runners are pinned so a new compiler doesn't bring new warnings or formatting by surprise.
 jobs:
   format:
@@ -40,18 +40,8 @@ jobs:
           echo "$RUNNER_TEMP/tool" >> "$GITHUB_PATH"
       - run: ./check.sh lint
 
-  build:
-    name: Build
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Debug, warnings as errors
-        run: ./check.sh build
-      - name: Release, universal
-        run: ./build.sh release
-
-  deadcode:
-    name: Unused code
+  mac:
+    name: Build and test
     runs-on: macos-26
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -65,11 +55,15 @@ jobs:
           echo "$SHA256  tool.zip" | shasum -a 256 -c -
           unzip -q tool.zip -d tool
           echo "$RUNNER_TEMP/tool" >> "$GITHUB_PATH"
-      - run: ./check.sh deadcode
-
-  test:
-    name: Test and coverage
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: ./check.sh test
+      # Each step runs even if an earlier one failed, so one push shows every problem.
+      - name: Build (debug, warnings as errors)
+        run: ./check.sh build
+      - name: Unused code
+        if: ${{ !cancelled() }}
+        run: ./check.sh deadcode
+      - name: Test and coverage
+        if: ${{ !cancelled() }}
+        run: ./check.sh test
+      - name: Build (release, universal)
+        if: ${{ !cancelled() }}
+        run: ./build.sh release
