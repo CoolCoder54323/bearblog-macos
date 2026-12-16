@@ -52,7 +52,13 @@ deadcode() {
   echo "▸ Unused code (Periphery)"
   have periphery || return 0
   [[ -d "$OUT/index" ]] || build
-  echo "{\"indexstores\": [\"$OUT/index\"]}" > "$OUT/periphery.json"
+  # Periphery wants every key present, even the empty ones.
+  cat > "$OUT/periphery.json" <<JSON
+{
+  "indexstores": ["$OUT/index"],
+  "test_targets": [], "plists": [], "xibs": [], "xcdatamodels": [], "xcmappingmodels": []
+}
+JSON
   periphery scan --generic-project-config "$OUT/periphery.json" --strict --quiet
 }
 

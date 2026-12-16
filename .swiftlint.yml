@@ -15,6 +15,8 @@ disabled_rules:
   - vertical_parameter_alignment
   # Two trailing closures read fine in SwiftUI (Button, confirmationDialog…).
   - multiple_closures_with_trailing_closure
+  # String(decoding:as:) is on purpose: a page that isn't valid UTF-8 should still be read.
+  - optional_data_string_conversion
 
 opt_in_rules:
   - contains_over_filter_count
@@ -28,7 +30,9 @@ opt_in_rules:
   - unhandled_throwing_task
   - weak_delegate
 
-line_length: 160
+line_length:
+  warning: 160
+  ignores_multiline_strings: true # embedded CSS and XML
 identifier_name:
   min_length: 1
 cyclomatic_complexity:

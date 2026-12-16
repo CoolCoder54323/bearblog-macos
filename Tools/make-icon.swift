@@ -79,15 +79,15 @@ func render(_ px: Int) -> Data {
 }
 
 try? FileManager.default.removeItem(at: iconset)
-try! FileManager.default.createDirectory(at: iconset, withIntermediateDirectories: true)
+try FileManager.default.createDirectory(at: iconset, withIntermediateDirectories: true)
 for base in [16, 32, 128, 256, 512] {
-    try! render(base).write(to: iconset.appendingPathComponent("icon_\(base)x\(base).png"))
-    try! render(base * 2).write(to: iconset.appendingPathComponent("icon_\(base)x\(base)@2x.png"))
+    try render(base).write(to: iconset.appendingPathComponent("icon_\(base)x\(base).png"))
+    try render(base * 2).write(to: iconset.appendingPathComponent("icon_\(base)x\(base)@2x.png"))
 }
 let task = Process()
 task.executableURL = URL(fileURLWithPath: "/usr/bin/iconutil")
 task.arguments = ["-c", "icns", iconset.path, "-o", output.path]
-try! task.run()
+try task.run()
 task.waitUntilExit()
-try! render(1024).write(to: root.appendingPathComponent("build/AppIcon-preview.png"))
+try render(1024).write(to: root.appendingPathComponent("build/AppIcon-preview.png"))
 print(task.terminationStatus == 0 ? "Wrote \(output.path)" : "iconutil failed")

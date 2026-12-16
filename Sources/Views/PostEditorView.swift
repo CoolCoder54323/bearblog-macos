@@ -228,7 +228,7 @@ struct PostEditorView: View {
             Section("Post") {
                 TextField("Slug", text: $draft.slug, prompt: Text(draft.slugPreview.isEmpty ? "from title" : draft.slugPreview))
                     .help(
-                        "The post’s path, e.g. i-like-bears gives yourblog/i-like-bears. Generated from the title if empty. Paths like blog/i-like-bears work too."
+                        "The post’s path, e.g. i-like-bears or blog/i-like-bears. Generated from the title if empty."
                     )
                 TextField("Tags", text: $draft.tags, prompt: Text("comma, separated"))
                     .help("Comma-separated tags. They create filter links on the blog list and can power custom post lists.")
