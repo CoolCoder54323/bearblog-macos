@@ -62,6 +62,29 @@ struct FeedParserTests {
         #expect(try FeedParser.parse(Data(broken.utf8)).entries.map(\.id) == ["1"])
     }
 
+    /// Entries with real HTML elements used to show up empty, and a copied entry took its source's date.
+    @Test func parsesXHTMLAndIgnoresTheSource() throws {
+        let atom = """
+            <feed xmlns="http://www.w3.org/2005/Atom"><title>T</title>
+            <entry><id>1</id><title>E</title><updated>2026-03-04T05:06:07Z</updated>
+            <source><id>other</id><title>Other</title><updated>2001-01-01T00:00:00Z</updated>
+              <link href="https://other.example/"/><author><name>Someone</name></author></source>
+            <link href="https://a.example/1"/><author><name>Rui</name></author>
+            <content type="xhtml"><xhtml:div xmlns:xhtml="http://www.w3.org/1999/xhtml"><p class="a &quot;b&quot;">1 &lt; 2<br/>
+            <img src="x.png?a=1&amp;b=2"/></p><![CDATA[<i>]]></xhtml:div></content></entry></feed>
+            """
+        let entry = try #require(try FeedParser.parse(Data(atom.utf8)).entries.first)
+        #expect(entry.id == "1")
+        #expect(entry.title == "E")
+        #expect(entry.author == "Rui")
+        #expect(entry.link?.absoluteString == "https://a.example/1")
+        #expect(entry.published == (try date("2026-03-04T05:06:07Z")))
+        let html = try #require(entry.contentHTML)
+        #expect(html.contains(#"<p class="a &quot;b&quot;">1 &lt; 2<br>"#))
+        #expect(html.contains(#"<img src="x.png?a=1&amp;b=2"></p>&lt;i&gt;</div>"#))
+        #expect(!html.contains("</br>"))
+    }
+
     @Test(arguments: ["<html><body>Hi</body></html>", "plain text", ""])
     func rejectsOtherDocuments(document: String) {
         #expect(throws: FeedError.self) { try FeedParser.parse(Data(document.utf8)) }
@@ -254,5 +277,39 @@ struct FeedStoreTests {
         unsafe.entries[0].link = URL(string: "smb://evil.example/share")
         try store().subscribe(feedURL: feedURL, feed: unsafe)
         #expect(store().entries.first?.entry.link == nil)
+    }
+
+    /// The articles used to stay in All Feeds with no way to remove them.
+    @Test func unsubscribingDuringARefreshLeavesNothingBehind() async throws {
+        let server = StubServer { _, _ in .init(body: rss, delay: 0.2) }
+        let store = store(server)
+        try store.subscribe(feedURL: feedURL, feed: feed("a"))
+        store.markAllRead()
+        let refresh = Task { await store.refreshAll() }
+        while server.requests.isEmpty { await Task.yield() }
+        store.remove(store.subscriptions[0])
+        await refresh.value
+        #expect(store.entries.isEmpty)
+        #expect(store.readIDs.isEmpty)
+    }
+
+    @Test func anEmptyFeedKeepsTheOldEntries() async throws {
+        let store = store(StubServer("<rss><channel><title>Blog</title></channel></rss>"))
+        try store.subscribe(feedURL: feedURL, feed: feed("a"))
+        await store.reload(store.subscriptions[0])
+        #expect(store.entries.count == 1)
+    }
+
+    /// It used to come back at every launch.
+    @Test func ownBlogStaysUnsubscribed() async throws {
+        let server = StubServer(rss)
+        let first = store(server)
+        await first.ensureSubscribed(to: feedURL, title: "Mine")
+        #expect(first.subscriptions.map(\.title) == ["My blog"])
+        first.remove(first.subscriptions[0])
+
+        let relaunched = store(server)
+        await relaunched.ensureSubscribed(to: feedURL, title: "Mine")
+        #expect(relaunched.subscriptions.isEmpty)
     }
 }

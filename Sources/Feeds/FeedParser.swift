@@ -20,11 +20,7 @@ enum FeedDate {
     static func parse(_ raw: String?) -> Date? {
         guard let string = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !string.isEmpty else { return nil }
 
-        let iso = ISO8601DateFormatter()
-        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = iso.date(from: string) { return date }
-        iso.formatOptions = [.withInternetDateTime]
-        if let date = iso.date(from: string) { return date }
+        if let date = BearDate.parse(string) { return date }
 
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -70,6 +66,10 @@ private final class FeedDelegate: NSObject, XMLParserDelegate {
     private var inImage = false
     private var inSource = false
     private var inAuthor = false
+    /// Atom can hold an entry's HTML as real elements (`type="xhtml"`). While inside, they're written back as HTML.
+    private var markup = ""
+    private var markupDepth = 0
+    private static let voidElements: Set = ["area", "br", "col", "embed", "hr", "img", "input", "source", "track", "wbr"]
 
     init(baseURL: URL?) { self.baseURL = baseURL }
 
@@ -80,8 +80,18 @@ private final class FeedDelegate: NSObject, XMLParserDelegate {
         qualifiedName qName: String?,
         attributes attributeDict: [String: String] = [:]
     ) {
+        if markupDepth > 0 {
+            let attributes = attributeDict.map { " \($0.key)=\"\($0.value.htmlEscaped.replacingOccurrences(of: "\"", with: "&quot;"))\"" }
+            markup += "<\(tagName(elementName))\(attributes.sorted().joined())>"
+            markupDepth += 1
+            return
+        }
         text = ""
         switch elementName {
+        case "content" where draft != nil && attributeDict["type"] == "xhtml",
+            "summary" where draft != nil && attributeDict["type"] == "xhtml":
+            markup = ""
+            markupDepth = 1
         case "rss", "feed", "rdf:RDF", "RDF":
             isFeed = true
         case "item", "entry":
@@ -94,7 +104,7 @@ private final class FeedDelegate: NSObject, XMLParserDelegate {
             inAuthor = true
         case "link":
             // Atom style: <link href="..." rel="alternate"/>
-            if let href = attributeDict["href"], (attributeDict["rel"] ?? "alternate") == "alternate" {
+            if !inSource, let href = attributeDict["href"], (attributeDict["rel"] ?? "alternate") == "alternate" {
                 if draft != nil {
                     if draft?.link == nil { draft?.link = href }
                 } else if siteLink == nil {
@@ -106,10 +116,12 @@ private final class FeedDelegate: NSObject, XMLParserDelegate {
         }
     }
 
-    func parser(_ parser: XMLParser, foundCharacters string: String) { text += string }
+    func parser(_ parser: XMLParser, foundCharacters string: String) {
+        if markupDepth > 0 { markup += string.htmlEscaped } else { text += string }
+    }
 
     func parser(_ parser: XMLParser, foundCDATA CDATABlock: Data) {
-        if let string = String(data: CDATABlock, encoding: .utf8) { text += string }
+        if let string = String(data: CDATABlock, encoding: .utf8) { self.parser(parser, foundCharacters: string) }
     }
 
     func parser(
@@ -118,6 +130,16 @@ private final class FeedDelegate: NSObject, XMLParserDelegate {
         namespaceURI: String?,
         qualifiedName qName: String?
     ) {
+        if markupDepth > 1 {
+            let tag = tagName(elementName)
+            if !Self.voidElements.contains(tag) { markup += "</\(tag)>" }
+            markupDepth -= 1
+            return
+        }
+        if markupDepth == 1 {
+            text = markup
+            markupDepth = 0
+        }
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         text = ""
 
@@ -144,15 +166,19 @@ private final class FeedDelegate: NSObject, XMLParserDelegate {
         }
     }
 
+    /// "xhtml:div" → "div"
+    private func tagName(_ name: String) -> String { name.components(separatedBy: ":").last ?? name }
+
     private func readEntryElement(_ name: String, _ value: String) {
+        guard !inImage, !inSource else { return } // those describe an image or the feed an entry was copied from
         switch name {
         case "title":
-            if !inImage, !inSource { draft?.title = value }
+            draft?.title = value
         case "link":
             // RSS style: <link>https://...</link>
             if draft?.link == nil { draft?.link = value }
         case "guid", "id":
-            if !inSource { draft?.id = value }
+            draft?.id = value
         case "pubDate", "published", "dc:date":
             draft?.published = value
         case "updated":

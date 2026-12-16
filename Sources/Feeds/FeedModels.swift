@@ -11,36 +11,12 @@ struct FeedEntry: Identifiable, Codable, Hashable, Sendable {
     /// Full content as HTML, when the feed provides it.
     var contentHTML: String?
     var author: String?
-
-    init(
-        id: String,
-        title: String,
-        link: URL? = nil,
-        published: Date? = nil,
-        summary: String? = nil,
-        contentHTML: String? = nil,
-        author: String? = nil
-    ) {
-        self.id = id
-        self.title = title
-        self.link = link
-        self.published = published
-        self.summary = summary
-        self.contentHTML = contentHTML
-        self.author = author
-    }
 }
 
 struct ParsedFeed: Sendable {
     var title: String
     var siteURL: URL?
-    var entries: [FeedEntry]
-
-    init(title: String, siteURL: URL? = nil, entries: [FeedEntry] = []) {
-        self.title = title
-        self.siteURL = siteURL
-        self.entries = entries
-    }
+    var entries: [FeedEntry] = []
 }
 
 enum FeedError: LocalizedError {

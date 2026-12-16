@@ -60,38 +60,6 @@ struct PostInput: Encodable, Sendable {
     var metaImage: String?
     var className: String?
     var lang: String?
-
-    init(
-        title: String? = nil,
-        content: String? = nil,
-        slug: String? = nil,
-        publish: Bool? = nil,
-        publishedDate: Date? = nil,
-        tags: [String]? = nil,
-        isPage: Bool? = nil,
-        discoverable: Bool? = nil,
-        alias: String? = nil,
-        canonicalUrl: String? = nil,
-        metaDescription: String? = nil,
-        metaImage: String? = nil,
-        className: String? = nil,
-        lang: String? = nil
-    ) {
-        self.title = title
-        self.content = content
-        self.slug = slug
-        self.publish = publish
-        self.publishedDate = publishedDate
-        self.tags = tags
-        self.isPage = isPage
-        self.discoverable = discoverable
-        self.alias = alias
-        self.canonicalUrl = canonicalUrl
-        self.metaDescription = metaDescription
-        self.metaImage = metaImage
-        self.className = className
-        self.lang = lang
-    }
 }
 
 struct PostPage: Decodable, Sendable {
@@ -116,8 +84,6 @@ struct BlogSettings: Codable, Hashable, Sendable {
     var robotsTxt: String?
     var dateFormat: String?
     var lastModified: Date?
-
-    init() {}
 }
 
 /// Body for `PATCH blog/`. Nil fields are omitted.
@@ -132,30 +98,6 @@ struct BlogSettingsInput: Encodable, Sendable {
     var customStyles: String?
     var robotsTxt: String?
     var dateFormat: String?
-
-    init(
-        title: String? = nil,
-        content: String? = nil,
-        favicon: String? = nil,
-        author: String? = nil,
-        metaDescription: String? = nil,
-        metaImage: String? = nil,
-        nav: String? = nil,
-        customStyles: String? = nil,
-        robotsTxt: String? = nil,
-        dateFormat: String? = nil
-    ) {
-        self.title = title
-        self.content = content
-        self.favicon = favicon
-        self.author = author
-        self.metaDescription = metaDescription
-        self.metaImage = metaImage
-        self.nav = nav
-        self.customStyles = customStyles
-        self.robotsTxt = robotsTxt
-        self.dateFormat = dateFormat
-    }
 }
 
 // MARK: - Media
