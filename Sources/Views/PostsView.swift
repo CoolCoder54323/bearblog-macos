@@ -70,6 +70,8 @@ struct PostListColumn: View {
                 ContentUnavailableView(isPage ? "No pages" : "No posts", systemImage: "doc")
             }
         }
+        // A row inserted while it's already selected keeps the default height (24) and gets cut off.
+        .environment(\.defaultMinListRowHeight, 48)
         .navigationTitle(title)
         .navigationSubtitle(store.total.map { "\($0) total" } ?? "")
         .toolbar {

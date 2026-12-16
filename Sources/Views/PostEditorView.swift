@@ -113,7 +113,7 @@ struct PostEditorView: View {
             case .preview:
                 HTMLView(html: previewHTML, baseURL: client.blogURL, updatesInPlace: true)
             case .split:
-                if geo.size.width < 560 {
+                if geo.size.width < 500 {
                     textEditor
                 } else {
                     HSplitView {
