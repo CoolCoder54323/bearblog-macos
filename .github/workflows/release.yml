@@ -14,7 +14,7 @@ jobs:
   release:
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0   # full history and tags, to list the commits since the previous release
 
@@ -56,6 +56,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" build/dist/*.dmg build/dist/*.zip \
+          gh release create "$TAG" build/dist/*.dmg build/dist/*.zip build/dist/SHA256SUMS \
             --title "Bear Blog for macOS $TAG" \
             --notes-file release-notes.md

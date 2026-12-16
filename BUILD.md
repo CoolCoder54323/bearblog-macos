@@ -16,7 +16,7 @@ Full Xcode isn't required. See [SDK selection](#sdk-selection).
 ./build.sh           # debug build            -> build/Bear Blog.app
 ./build.sh run       # debug build, then launch
 ./build.sh release   # optimized, universal binary (arm64 + x86_64)
-./build.sh dist      # release build packaged as build/dist/Bear-Blog-<version>.dmg and .zip
+./build.sh dist      # release build packaged as build/dist/Bear-Blog-<version>.dmg and .zip, with SHA256SUMS
 ./build.sh clean     # remove build/
 ```
 

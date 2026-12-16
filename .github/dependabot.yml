@@ -1,0 +1,20 @@
+# Monthly update pull requests. SwiftLint and Periphery are pinned in ci.yml by version and checksum,
+# which Dependabot can't update: change those by hand.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # After merging one of these, rebuild Resources/markdown.js (see BUILD.md).
+  - package-ecosystem: npm
+    directory: /Tools/markdown
+    schedule:
+      interval: monthly
+    groups:
+      markdown:
+        patterns: ["*"]
