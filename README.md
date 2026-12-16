@@ -6,13 +6,9 @@ blog settings, and read the blogs you follow, all in one window.
 Built with SwiftUI. It talks to the official [Bear Blog API](https://docs.bearblog.dev/api/) and has no
 other dependencies.
 
-<!--
-Screenshots: add images to docs/images/ and uncomment.
+![Editing a post: the Markdown editor next to a live preview, with the post kept as a local draft](docs/images/editor.png)
 
-![Reader](docs/images/reader.png)
-![Editor](docs/images/editor.png)
-![Media](docs/images/media.png)
--->
+![The feed reader, showing Bear Blog's trending posts](docs/images/reader.png)
 
 ## Download
 
