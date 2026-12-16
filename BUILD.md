@@ -23,6 +23,9 @@ Full Xcode isn't required. See [SDK selection](#sdk-selection).
 The script compiles every file in `Sources/` in one `swiftc` call, writes `Info.plist`, copies `Resources/`
 into the bundle and signs it ad hoc.
 
+The [`Makefile`](Makefile) has shortcuts for these and for the checks below: run `make` to list them, for example
+`make run`, `make test` or `make fix`.
+
 Set the version with an environment variable: `VERSION=1.2.0 ./build.sh dist` (default `1.0`).
 
 ## Tests and quality gates
