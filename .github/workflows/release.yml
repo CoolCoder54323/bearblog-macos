@@ -12,11 +12,14 @@ permissions:
 
 jobs:
   release:
-    runs-on: macos-latest
+    runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0   # full history and tags, to list the commits since the previous release
+
+      - name: Test
+        run: ./check.sh test
 
       - name: Build the universal app and package it
         env:

@@ -70,7 +70,8 @@ See [BUILD.md](BUILD.md) for release builds, packaging, signing and notarization
 
 ## Contributing
 
-Issues and pull requests are welcome. Run `./build.sh` before opening a PR; CI runs the same build.
+Issues and pull requests are welcome. Run `./check.sh` before opening a PR; CI runs the same checks
+(see [BUILD.md](BUILD.md#tests-and-quality-gates)).
 
 ## License
 
