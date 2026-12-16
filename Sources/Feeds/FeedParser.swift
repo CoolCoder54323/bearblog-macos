@@ -12,7 +12,7 @@ enum FeedParser {
 
         guard delegate.isFeed else { throw FeedError.notAFeed }
         let site = delegate.siteLink.flatMap { URL(string: $0, relativeTo: baseURL)?.absoluteURL }
-        return ParsedFeed(title: delegate.feedTitle, siteURL: site, subtitle: delegate.feedSubtitle, entries: delegate.entries)
+        return ParsedFeed(title: delegate.feedTitle, siteURL: site, entries: delegate.entries)
     }
 }
 
@@ -62,7 +62,6 @@ private final class FeedDelegate: NSObject, XMLParserDelegate {
     let baseURL: URL?
     var feedTitle = ""
     var siteLink: String?
-    var feedSubtitle: String?
     var entries: [FeedEntry] = []
     var isFeed = false
 
@@ -179,10 +178,6 @@ private final class FeedDelegate: NSObject, XMLParserDelegate {
             if !inSource, feedTitle.isEmpty { feedTitle = value }
         case "link":
             if siteLink == nil { siteLink = value }
-        case "description":
-            if feedSubtitle == nil { feedSubtitle = value }
-        case "subtitle":
-            feedSubtitle = value
         default:
             break
         }

@@ -33,7 +33,6 @@ struct FeedParserTests {
     @Test func parsesRSS() throws {
         let feed = try FeedParser.parse(Data(rss.utf8), baseURL: URL(string: "https://blog.dev/feed/"))
         #expect(feed.title == "My blog")
-        #expect(feed.subtitle == "Tagline")
         #expect(feed.siteURL?.absoluteString == "https://blog.dev/")
         #expect(feed.entries.map(\.id) == ["id-1", "https://blog.dev/second/"])
 
@@ -49,7 +48,6 @@ struct FeedParserTests {
     @Test func parsesAtom() throws {
         let feed = try FeedParser.parse(Data(atom.utf8), baseURL: URL(string: "https://atom.dev/feed/"))
         #expect(feed.title == "Atom blog")
-        #expect(feed.subtitle == "Sub")
         #expect(feed.siteURL?.absoluteString == "https://atom.dev/")
 
         let entry = try #require(feed.entries.first)
