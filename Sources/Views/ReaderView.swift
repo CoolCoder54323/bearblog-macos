@@ -207,6 +207,8 @@ struct EntryRow: View {
             }
         }
         .padding(.vertical, 3)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(isRead ? "" : "Unread")
     }
 }
 

@@ -46,8 +46,18 @@ struct HTMLView: NSViewRepresentable {
     fileprivate enum Source: Equatable { case html(String, URL?), page(URL) }
     private let source: Source
 
-    init(html: String, baseURL: URL? = nil) { source = .html(html, baseURL) }
-    init(url: URL) { source = .page(url) }
+    private let updatesInPlace: Bool
+
+    /// - Parameter updatesInPlace: for previews. New HTML replaces the old without moving the scroll position.
+    init(html: String, baseURL: URL? = nil, updatesInPlace: Bool = false) {
+        source = .html(html, baseURL)
+        self.updatesInPlace = updatesInPlace
+    }
+
+    init(url: URL) {
+        source = .page(url)
+        updatesInPlace = false
+    }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -61,7 +71,7 @@ struct HTMLView: NSViewRepresentable {
     }
 
     func updateNSView(_ webView: WKWebView, context: Context) {
-        context.coordinator.show(source, in: webView)
+        context.coordinator.show(source, in: webView, inPlace: updatesInPlace)
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
@@ -71,8 +81,33 @@ struct HTMLView: NSViewRepresentable {
         /// The load we asked for, until its page starts showing. Any other load comes from the page itself.
         private var ownLoad: WKNavigation?
 
-        fileprivate func show(_ source: Source, in webView: WKWebView) {
-            guard self.source != source else { return }
+        fileprivate func show(_ source: Source, in webView: WKWebView, inPlace: Bool) {
+            guard let previous = self.source, previous != source else {
+                if self.source == nil { load(source, in: webView) }
+                return
+            }
+            if inPlace, ownLoad == nil, case .html(let html, let url) = source, case .html(_, url) = previous {
+                self.source = source
+                replaceContent(with: html, in: webView)
+            } else {
+                load(source, in: webView)
+            }
+        }
+
+        /// The page's own scripts are off, but the app may still run some.
+        private func replaceContent(with html: String, in webView: WKWebView) {
+            let script = """
+                const page = new DOMParser().parseFromString(html, "text/html");
+                document.querySelector("main").replaceWith(page.querySelector("main"));
+                """
+            webView.callAsyncJavaScript(script, arguments: ["html": html], in: nil, in: .defaultClient) {
+                [weak self, weak webView] result in
+                guard case .failure = result, let self, let webView, let source = self.source else { return }
+                self.load(source, in: webView)
+            }
+        }
+
+        private func load(_ source: Source, in webView: WKWebView) {
             self.source = source
             switch source {
             case .html(let html, let baseURL):

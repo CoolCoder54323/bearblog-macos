@@ -2,104 +2,7 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Loads and uploads media. One instance backs the Media section; the editor's picker makes its own.
-@MainActor
-@Observable
-final class MediaLibrary {
-    private(set) var client: BearClient?
-    var files: [MediaFile] = []
-    var nextPage: Int?
-    var total: Int?
-    var type: MediaType?
-    var selection: MediaFile.ID?
-    var loading = false
-    var uploading = 0
-    var error: String?
-
-    init(client: BearClient? = nil) { self.client = client }
-
-    var selected: MediaFile? { files.first { $0.id == selection } }
-
-    func show(client: BearClient) async {
-        if self.client !== client {
-            self.client = client
-            files = []
-            selection = nil
-        }
-        if files.isEmpty { await reload() }
-    }
-
-    func reset() {
-        client = nil
-        files = []
-        selection = nil
-        nextPage = nil
-        total = nil
-    }
-
-    func reload() async {
-        guard let client else { return }
-        loading = true
-        error = nil
-        defer { loading = false }
-        do {
-            let page = try await client.listMedia(page: 1, type: type)
-            files = page.media
-            nextPage = page.nextPage
-            total = page.count
-        } catch is CancellationError {
-            // The view went away; it loads again when it comes back.
-        } catch {
-            self.error = error.localizedDescription
-        }
-    }
-
-    func loadMore() async {
-        guard let client, let next = nextPage, !loading else { return }
-        loading = true
-        defer { loading = false }
-        do {
-            let page = try await client.listMedia(page: next, type: type)
-            let known = Set(files.map(\.id))
-            files += page.media.filter { !known.contains($0.id) }
-            nextPage = page.nextPage
-        } catch {
-            self.error = error.localizedDescription
-        }
-    }
-
-    @discardableResult
-    func upload(_ urls: [URL], raw: Bool) async -> [MediaFile] {
-        guard let client else { return [] }
-        var uploaded: [MediaFile] = []
-        for url in urls {
-            uploading += 1
-            defer { uploading -= 1 }
-            do {
-                let file = try await client.uploadMedia(fileURL: url, raw: raw)
-                files.insert(file, at: 0)
-                total = total.map { $0 + 1 }
-                uploaded.append(file)
-            } catch {
-                self.error = "\(url.lastPathComponent): \(error.localizedDescription)"
-            }
-        }
-        if let first = uploaded.first { selection = first.id }
-        return uploaded
-    }
-
-    func delete(_ file: MediaFile) async {
-        guard let client else { return }
-        do {
-            try await client.deleteMedia(id: file.id)
-            files.removeAll { $0.id == file.id }
-            total = total.map { $0 - 1 }
-            if selection == file.id { selection = nil }
-        } catch {
-            self.error = error.localizedDescription
-        }
-    }
-
+extension MediaLibrary {
     static func chooseFiles() -> [URL] {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
@@ -125,9 +28,14 @@ struct MediaGridColumn: View {
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 10)], spacing: 10) {
                 ForEach(library.files) { file in
-                    MediaTile(file: file, selected: file.id == library.selection)
-                        .onTapGesture { library.selection = file.id }
-                        .contextMenu { menu(for: file) }
+                    Button {
+                        library.selection = file.id
+                    } label: {
+                        MediaTile(file: file, selected: file.id == library.selection)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(file.id == library.selection ? .isSelected : [])
+                    .contextMenu { menu(for: file) }
                 }
             }
             .padding(12)
@@ -348,10 +256,10 @@ struct MediaPicker: View {
                     let urls = MediaLibrary.chooseFiles()
                     Task {
                         let uploaded = await library.upload(urls, raw: false)
-                        if let first = uploaded.first { onPick(first) }
+                        for file in uploaded { onPick(file) }
                     }
                 }
-                .help("Upload a file and insert it")
+                .help("Upload files and insert them")
             }
             .padding(10)
             Divider()
@@ -359,7 +267,12 @@ struct MediaPicker: View {
                 if let error = library.error { Text(error).foregroundStyle(.red).font(.caption).padding() }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 90), spacing: 8)], spacing: 8) {
                     ForEach(library.files) { file in
-                        MediaTile(file: file).onTapGesture { onPick(file) }
+                        Button {
+                            onPick(file)
+                        } label: {
+                            MediaTile(file: file)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
                 .padding(10)
