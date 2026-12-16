@@ -104,7 +104,7 @@ struct HTMLView: NSViewRepresentable {
             let url = navigationAction.request.url
             let decision = LinkPolicy.decide(
                 navigationAction.navigationType, to: url, inMainFrame: navigationAction.targetFrame?.isMainFrame ?? true,
-                baseURL: baseURL, isLivePage: isLivePage, isOwnLoad: ownLoad != nil
+                page: .init(baseURL: baseURL, isLive: isLivePage, isOwnLoad: ownLoad != nil)
             )
             if decision == .openExternally, let url {
                 LinkPolicy.open(url, inBackground: UserDefaults.standard.bool(forKey: Prefs.linksInBackground))

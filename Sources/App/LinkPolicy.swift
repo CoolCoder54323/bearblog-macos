@@ -10,6 +10,15 @@ extension URL {
 enum LinkPolicy {
     enum Decision { case allow, cancel, openExternally }
 
+    /// What the web view is showing.
+    struct Page {
+        var baseURL: URL?
+        /// Loaded from the web, not HTML the app put together.
+        var isLive = false
+        /// The app itself asked for a load that hasn't started showing yet.
+        var isOwnLoad = false
+    }
+
     static func canOpenExternally(_ url: URL) -> Bool { url.isWebPage || url.scheme?.lowercased() == "mailto" }
 
     /// Opens a link from a feed or an article in its default app, if it's a kind we trust.
@@ -21,23 +30,18 @@ enum LinkPolicy {
         NSWorkspace.shared.open(url, configuration: configuration)
     }
 
-    /// - Parameters:
-    ///   - isLivePage: a page loaded from the web, not HTML the app put together.
-    ///   - isOwnLoad: the app itself asked for a load that hasn't started showing yet.
-    static func decide(
-        _ type: WKNavigationType, to url: URL?, inMainFrame: Bool, baseURL: URL?, isLivePage: Bool, isOwnLoad: Bool
-    ) -> Decision {
+    static func decide(_ type: WKNavigationType, to url: URL?, inMainFrame: Bool, page: Page) -> Decision {
         switch type {
         case .formSubmitted, .formResubmitted:
             return .cancel
         case .linkActivated:
             guard let url else { return .cancel }
-            if url.scheme == "about" || isAnchor(url, in: baseURL) { return .allow }
+            if url.scheme == "about" || isAnchor(url, in: page.baseURL) { return .allow }
             return canOpenExternally(url) ? .openExternally : .cancel
         default:
             guard inMainFrame else { return .allow }
             // An article could otherwise replace itself with another site, such as a fake sign-in page.
-            return isOwnLoad || (isLivePage && url?.isWebPage == true) ? .allow : .cancel
+            return page.isOwnLoad || (page.isLive && url?.isWebPage == true) ? .allow : .cancel
         }
     }
 

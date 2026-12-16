@@ -10,7 +10,7 @@ struct LinkPolicyTests {
         _ type: WKNavigationType, _ url: String, mainFrame: Bool = true, livePage: Bool = false, ownLoad: Bool = false
     ) -> LinkPolicy.Decision {
         LinkPolicy.decide(
-            type, to: URL(string: url), inMainFrame: mainFrame, baseURL: article, isLivePage: livePage, isOwnLoad: ownLoad)
+            type, to: URL(string: url), inMainFrame: mainFrame, page: .init(baseURL: article, isLive: livePage, isOwnLoad: ownLoad))
     }
 
     @Test(arguments: ["https://a.example", "http://a.example", "HTTPS://a.example", "mailto:a@a.example"])
