@@ -5,6 +5,7 @@ import SwiftUI
 enum Prefs {
     static let appearance = "app.appearance"
     static let startSection = "app.startSection"
+    static let checkForUpdates = "app.checkForUpdates"
     static let linksInBackground = "app.openLinksInBackground"
     static let editorLayout = "editor.layout"
     static let editorFontSize = "editor.fontSize"
@@ -70,6 +71,7 @@ private struct GeneralSettings: View {
     @AppStorage(Prefs.appearance) private var appearance: AppAppearance = .system
     @AppStorage(Prefs.startSection) private var startSection: StartSection = .posts
     @AppStorage(Prefs.linksInBackground) private var linksInBackground = false
+    @AppStorage(Prefs.checkForUpdates) private var checkForUpdates = true
 
     var body: some View {
         Form {
@@ -82,6 +84,10 @@ private struct GeneralSettings: View {
                 ForEach(StartSection.allCases, id: \.self) { Text($0.title).tag($0) }
             }
             Toggle("Open links from articles and previews in the background", isOn: $linksInBackground)
+            Toggle(isOn: $checkForUpdates) {
+                Text("Check for updates automatically")
+                Text("Asks GitHub once a day if there is a newer version.")
+            }
         }
         .formStyle(.grouped)
     }

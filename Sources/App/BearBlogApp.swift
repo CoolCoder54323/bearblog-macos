@@ -6,18 +6,21 @@ struct BearBlogApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model = AppModel()
     @State private var feeds = FeedStore()
+    @State private var updates = UpdateChecker()
 
     var body: some Scene {
         WindowGroup("Bear Blog") {
             RootView()
                 .environment(model)
                 .environment(feeds)
+                .environment(updates)
                 .frame(minWidth: 1120, minHeight: 600) // sidebar 200 + list 280 + editor/preview 2×200 + inspector 240
         }
         .windowToolbarStyle(.unified)
         .commands {
             SidebarCommands()
             CommandGroup(replacing: .newItem) {}
+            CommandGroup(after: .appInfo) { CheckForUpdatesButton(updates: updates) }
         }
 
         Settings {
@@ -46,6 +49,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(FeedStore.self) private var feeds
+    @Environment(UpdateChecker.self) private var updates
+    @AppStorage(Prefs.checkForUpdates) private var checkForUpdates = true
     @AppStorage(Prefs.appearance) private var appearance: AppAppearance = .system
     @AppStorage(Prefs.refreshMinutes) private var refreshMinutes = 30
     #if DEBUG
@@ -77,6 +82,13 @@ struct RootView: View {
                 try? await Task.sleep(nanoseconds: UInt64(refreshMinutes) * 60 * 1_000_000_000)
                 if Task.isCancelled { break }
                 await feeds.refreshAll()
+            }
+        }
+        .task(id: checkForUpdates) {
+            // Asks GitHub once a day at most; the loop covers an app that stays open for days.
+            while checkForUpdates, !Task.isCancelled {
+                await updates.checkIfDue()
+                try? await Task.sleep(for: .seconds(6 * 3600))
             }
         }
         .onChange(of: appearance, initial: true) { appearance.apply() }
@@ -211,6 +223,13 @@ struct SidebarView: View {
     }
 
     private var footer: some View {
+        VStack(spacing: 2) {
+            UpdateNotice()
+            accountBar
+        }
+    }
+
+    private var accountBar: some View {
         HStack {
             SettingsLink { Image(systemName: "gearshape") }
                 .buttonStyle(.borderless)

@@ -51,6 +51,10 @@ You can use the feed reader without signing in.
 - Read articles in a clean **Reader** view or the post's own page in **Original** view, with JavaScript off.
 - Tracks read state, shows unread badges and refreshes in the background.
 
+**Updates**
+- Asks GitHub once a day if there is a newer version and shows a link to it. You can turn this off in Settings,
+  or check yourself with **Bear Blog → Check for Updates…**.
+
 **Preferences (⌘,)**: appearance, startup section, editor layout and fonts, reader behavior, local drafts, account.
 
 ## Build from source
