@@ -15,7 +15,7 @@ cd "$(dirname "$0")"
 MIN_COVERAGE=90
 # Everything except SwiftUI views, the app entry point and the code tied to the real Keychain and web views.
 TESTED=(Sources/API/*.swift Sources/Feeds/*.swift
-        Sources/App/{DraftStore,FeedStore,MarkdownRenderer,PostListStore,StringHTML}.swift)
+        Sources/App/{DraftStore,FeedStore,MarkdownRenderer,PostListStore,StringHTML,UpdateChecker}.swift)
 
 SWIFT_PATHS=(Sources Tests Tools/make-icon.swift)
 OUT="build/check"
@@ -28,13 +28,16 @@ have() {
   return 1
 }
 
+# The command line tools on a Mac, the Swift toolchain on Linux (where CI runs this check).
+swift_format() { if command -v xcrun >/dev/null; then xcrun swift-format "$@"; else swift format "$@"; fi; }
+
 format() {
   echo "▸ Format (swift-format)"
-  xcrun swift-format lint --strict --parallel --recursive "${SWIFT_PATHS[@]}" \
+  swift_format lint --strict --parallel --recursive "${SWIFT_PATHS[@]}" \
     || { echo "✗ Run ./check.sh fix"; return 1; }
 }
 
-fix() { xcrun swift-format format --in-place --parallel --recursive "${SWIFT_PATHS[@]}"; }
+fix() { swift_format format --in-place --parallel --recursive "${SWIFT_PATHS[@]}"; }
 
 lint() {
   echo "▸ Lint (SwiftLint)"

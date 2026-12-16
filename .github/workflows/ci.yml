@@ -12,48 +12,39 @@ concurrency:
 permissions:
   contents: read
 
-# One job per check, so each shows up separately on a pull request and one push reports every problem.
-# Runners are pinned to macos-26 so a new compiler doesn't bring new warnings or formatting by surprise.
+# GitHub's Mac runners are scarce: jobs can wait minutes for one, or be dropped. So everything that needs a Mac
+# shares one job, and Format and Lint, which only read the code, run on Linux.
+# Runners are pinned so a new compiler doesn't bring new warnings or formatting by surprise.
 jobs:
   format:
     name: Format
-    runs-on: macos-26
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: ./check.sh format
 
   lint:
     name: Lint
-    runs-on: macos-26
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install SwiftLint
         env:
           VERSION: 0.65.1
-          SHA256: c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0
+          SHA256: caeed6f4a679c35539ffaf124f6c4ab4a8416917f7d8796279dc52b74026059d
         run: |
           cd "$RUNNER_TEMP"
-          curl -fsSL --retry 3 -o tool.zip "https://github.com/realm/SwiftLint/releases/download/$VERSION/portable_swiftlint.zip"
+          curl -fsSL --retry 3 -o tool.zip "https://github.com/realm/SwiftLint/releases/download/$VERSION/swiftlint_linux_amd64.zip"
           echo "$SHA256  tool.zip" | shasum -a 256 -c -
           unzip -q tool.zip -d tool
           echo "$RUNNER_TEMP/tool" >> "$GITHUB_PATH"
       - run: ./check.sh lint
 
-  build:
-    name: Build
+  mac:
+    name: Build and test
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v7
-      - name: Debug, warnings as errors
-        run: ./check.sh build
-      - name: Release, universal
-        run: ./build.sh release
-
-  deadcode:
-    name: Unused code
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install Periphery
         env:
           VERSION: 3.8.0
@@ -64,11 +55,15 @@ jobs:
           echo "$SHA256  tool.zip" | shasum -a 256 -c -
           unzip -q tool.zip -d tool
           echo "$RUNNER_TEMP/tool" >> "$GITHUB_PATH"
-      - run: ./check.sh deadcode
-
-  test:
-    name: Test and coverage
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v7
-      - run: ./check.sh test
+      # Each step runs even if an earlier one failed, so one push shows every problem.
+      - name: Build (debug, warnings as errors)
+        run: ./check.sh build
+      - name: Unused code
+        if: ${{ !cancelled() }}
+        run: ./check.sh deadcode
+      - name: Test and coverage
+        if: ${{ !cancelled() }}
+        run: ./check.sh test
+      - name: Build (release, universal)
+        if: ${{ !cancelled() }}
+        run: ./build.sh release

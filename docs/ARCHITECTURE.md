@@ -6,7 +6,7 @@ About 4,000 lines of Swift in `Sources/`, one module, compiled together by `buil
 Sources/
   API/     BearClient (posts, blog settings, media), Codable models, PostDraft, errors
   Feeds/   RSS/Atom parser, feed discovery and fetching, feed models
-  App/     app entry and window, AppModel, Keychain, FeedStore, DraftStore, Markdown renderer, HTML view
+  App/     app entry and window, AppModel, Keychain, FeedStore, DraftStore, UpdateChecker, Markdown renderer, HTML view
   Views/   sign-in, posts, editor, media, blog settings, app settings, reader
 Resources/ markdown.js (bundled renderer), app icon
 Tools/     icon generator, markdown.js build setup

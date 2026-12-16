@@ -16,7 +16,7 @@ Full Xcode isn't required. See [SDK selection](#sdk-selection).
 ./build.sh           # debug build            -> build/Bear Blog.app
 ./build.sh run       # debug build, then launch
 ./build.sh release   # optimized, universal binary (arm64 + x86_64)
-./build.sh dist      # release build packaged as build/dist/Bear-Blog-<version>.dmg and .zip
+./build.sh dist      # release build packaged as build/dist/Bear-Blog-<version>.dmg and .zip, with SHA256SUMS
 ./build.sh clean     # remove build/
 ```
 
@@ -91,7 +91,7 @@ SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" NOTARY_PROFILE=bear
 
 Two GitHub Actions workflows live in [`.github/workflows`](.github/workflows):
 
-- **CI** (`ci.yml`) runs each check in `check.sh` as its own job, plus a release build, on each push to `main` and each pull request.
+- **CI** (`ci.yml`) runs every check in `check.sh`, plus a release build, on each push to `main` and each pull request.
 - **Release** (`release.yml`) runs when you push a tag starting with `v`. It runs the tests, builds the universal app, packages
   the DMG and zip, and publishes a GitHub release with both attached and generated release notes.
 

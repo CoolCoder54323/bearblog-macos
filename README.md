@@ -3,6 +3,10 @@
 A native Mac app for [Bear Blog](https://bearblog.dev): write and manage your posts, pages, media and
 blog settings, and read the blogs you follow, all in one window.
 
+> [!IMPORTANT]
+> This is **not** an official Bear Blog app. It's an independent project that isn't made, endorsed or supported by
+> Bear Blog. Please [report problems here](../../issues), not to Bear.
+
 Built with SwiftUI. It talks to the official [Bear Blog API](https://docs.bearblog.dev/api/) and has no
 other dependencies.
 
@@ -51,6 +55,10 @@ You can use the feed reader without signing in.
 - Read articles in a clean **Reader** view or the post's own page in **Original** view, with JavaScript off.
 - Tracks read state, shows unread badges and refreshes in the background.
 
+**Updates**
+- Asks GitHub once a day if there is a newer version and shows a link to it. You can turn this off in Settings,
+  or check yourself with **Bear Blog → Check for Updates…**.
+
 **Preferences (⌘,)**: appearance, startup section, editor layout and fonts, reader behavior, local drafts, account.
 
 ## Build from source
@@ -58,17 +66,19 @@ You can use the feed reader without signing in.
 You only need the Xcode command line tools: no Xcode project, no SwiftPM.
 
 ```sh
-./build.sh run
+make run
 ```
+
+Run `make` to see the other commands, such as `make test` and `make check`.
 
 See [BUILD.md](BUILD.md) for release builds, packaging, signing and notarization, and
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the code is organized.
 
 ## Contributing
 
-Issues and pull requests are welcome. Run `make check` before opening a PR; CI runs the same checks
-(see [BUILD.md](BUILD.md#tests-and-quality-gates)).
+Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, see
+[SECURITY.md](SECURITY.md).
 
 ## License
 
-[MIT](LICENSE). Bear Blog is a product of its own makers; this is an unofficial client.
+[MIT](LICENSE)
