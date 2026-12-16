@@ -102,13 +102,16 @@ final class PostListStore {
         if selection == .post(uid) { selection = nil }
     }
 
-    func delete(_ post: Post) async {
-        guard let client else { return }
+    /// Deletes the post from Bear and returns whether that worked.
+    func delete(_ post: Post) async -> Bool {
+        guard let client else { return false }
         do {
             try await client.deletePost(uid: post.uid)
             deleted(post.uid)
+            return true
         } catch {
             self.error = error.localizedDescription
+            return false
         }
     }
 

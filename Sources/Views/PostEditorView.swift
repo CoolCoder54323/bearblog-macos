@@ -4,51 +4,83 @@ import UniformTypeIdentifiers
 
 struct PostEditorView: View {
     let client: BearClient
-    let uid: String?
-    /// Where unsaved edits are kept: the post's uid, or `new-<UUID>` for a post not on Bear yet.
-    let draftKey: String
-    let defaultIsPage: Bool
     var onSaved: (Post) -> Void
     var onDeleted: (String) -> Void
 
     enum Layout: String, CaseIterable { case edit = "Edit", split = "Split", preview = "Preview" }
 
-    @Environment(AppModel.self) private var model
     @AppStorage(Prefs.editorLayout) private var layout: Layout = .split
     @AppStorage(Prefs.editorFontSize) private var fontSize: Double = 14
     @AppStorage(Prefs.editorMonospaced) private var monospaced = true
     @AppStorage(Prefs.previewHardBreaks) private var hardBreaks = true
-    @State private var post: Post?
-    @State private var original: PostDraft?
-    @State private var draft = PostDraft()
-    @State private var loading = false
-    @State private var saving = false
-    @State private var error: String?
+    @State private var editor: PostEditorStore
     @State private var showInspector = false // opt-in: keeps the default view to list + editor
     @State private var showMediaPicker = false
     @State private var confirmDelete = false
     @State private var previewHTML = ""
-    @State private var loaded = false
-    @State private var wasDeleted = false
-    @State private var baseModified: Date?
-    @State private var restoreNote: RestoreNote?
 
-    private enum RestoreNote { case restored, outdated }
-    private var drafts: DraftStore { model.drafts }
+    init(
+        client: BearClient, drafts: DraftStore, uid: String?, draftKey: String, isPage: Bool,
+        onSaved: @escaping (Post) -> Void, onDeleted: @escaping (String) -> Void
+    ) {
+        self.client = client
+        self.onSaved = onSaved
+        self.onDeleted = onDeleted
+        _editor = State(
+            initialValue: PostEditorStore(client: client, drafts: drafts, uid: uid, draftKey: draftKey, isPage: isPage))
+    }
 
-    private var isDirty: Bool { original == nil ? !draft.title.isEmpty || !draft.content.isEmpty : draft != original }
+    private var draft: PostDraft { editor.draft }
 
     var body: some View {
+        Group {
+            if editor.loaded {
+                content
+            } else if let error = editor.error {
+                failedToLoad(error)
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .inspector(isPresented: $showInspector) {
+            inspector.disabled(!editor.loaded).inspectorColumnWidth(min: 240, ideal: 280, max: 380)
+        }
+        .toolbar { toolbar }
+        .task { await editor.load() }
+        .task(id: draft) {
+            // Keep unsaved edits on disk shortly after typing stops.
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { editor.persist() }
+        }
+        .onDisappear { editor.persist() }
+        .onChange(of: draft.content, initial: true) { renderPreview() }
+        .onChange(of: draft.title) { renderPreview() }
+        .onChange(of: hardBreaks) { renderPreview() }
+        .confirmationDialog("Delete “\(draft.title)” for good?", isPresented: $confirmDelete) {
+            Button("Delete", role: .destructive) {
+                Task { if await editor.delete(), let uid = editor.uid { onDeleted(uid) } }
+            }
+        } message: {
+            Text("Bear has no trash. This can't be undone.")
+        }
+        .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+            guard editor.loaded else { return false }
+            uploadDropped(providers)
+            return true
+        }
+    }
+
+    private var content: some View {
         VStack(spacing: 0) {
-            if let error { ErrorBanner(message: error) { self.error = nil } }
-            if let restoreNote { restoreBanner(restoreNote) }
-            TextField("Title", text: $draft.title, axis: .vertical)
+            if let error = editor.error { ErrorBanner(message: error) { editor.error = nil } }
+            if let note = editor.restoreNote { restoreBanner(note) }
+            TextField("Title", text: $editor.draft.title, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.system(size: 24, weight: .bold))
                 .padding(.horizontal, 20)
                 .padding(.top, 14)
                 .padding(.bottom, 8)
-            if isDirty {
+            if editor.isDirty {
                 Text("Unsaved changes · kept on this Mac").font(.caption).foregroundStyle(.orange)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 20).padding(.bottom, 6)
@@ -56,30 +88,16 @@ struct PostEditorView: View {
             Divider()
             editorBody
         }
-        .overlay { if loading { ProgressView() } }
-        .inspector(isPresented: $showInspector) {
-            inspector.inspectorColumnWidth(min: 240, ideal: 280, max: 380)
-        }
-        .toolbar { toolbar }
-        .task { await load() }
-        .task(id: draft) {
-            // Keep unsaved edits on disk shortly after typing stops.
-            guard loaded else { return }
-            try? await Task.sleep(for: .seconds(1))
-            if !Task.isCancelled { persistDraft() }
-        }
-        .onDisappear { if loaded { persistDraft() } }
-        .onChange(of: draft.content, initial: true) { renderPreview() }
-        .onChange(of: draft.title) { renderPreview() }
-        .onChange(of: hardBreaks) { renderPreview() }
-        .confirmationDialog("Delete “\(draft.title)” for good?", isPresented: $confirmDelete) {
-            Button("Delete", role: .destructive) { Task { await delete() } }
-        } message: {
-            Text("Bear has no trash. This can't be undone.")
-        }
-        .onDrop(of: [.fileURL], isTargeted: nil) { providers in
-            uploadDropped(providers)
-            return true
+    }
+
+    /// No editor here: saving over a post that didn't load would replace it.
+    private func failedToLoad(_ error: String) -> some View {
+        ContentUnavailableView {
+            Label("Couldn't load this post", systemImage: "exclamationmark.triangle")
+        } description: {
+            Text(editor.hasStoredEdits ? "\(error)\nYour unsaved edits are safe on this Mac." : error)
+        } actions: {
+            Button("Try Again") { Task { await editor.load() } }
         }
     }
 
@@ -108,7 +126,7 @@ struct PostEditorView: View {
     }
 
     private var textEditor: some View {
-        TextEditor(text: $draft.content)
+        TextEditor(text: $editor.draft.content)
             .font(.system(size: fontSize, design: monospaced ? .monospaced : .default))
             .scrollContentBackground(.hidden)
             .padding(.horizontal, 14)
@@ -140,21 +158,22 @@ struct PostEditorView: View {
             } label: {
                 Label("Insert Media", systemImage: "photo.badge.plus")
             }
+            .disabled(!editor.loaded)
             .help("Insert an image or file from your media library, or upload one")
             .popover(isPresented: $showMediaPicker) {
                 MediaPicker(client: client) { file in
-                    insert(file.markdown)
+                    editor.insert(file.markdown)
                     showMediaPicker = false
                 }
                 .frame(width: 420, height: 380)
             }
-            if let url = post?.url.flatMap(URL.init(string:)) {
+            if let url = editor.post?.url.flatMap(URL.init(string:)) {
                 Button {
-                    NSWorkspace.shared.open(post?.previewURL ?? url)
+                    NSWorkspace.shared.open(editor.post?.previewURL ?? url)
                 } label: {
                     Label("Open in Browser", systemImage: "safari")
                 }
-                .help(post?.status == .draft ? "Open the draft preview in your browser" : "Open the post in your browser")
+                .help(editor.post?.status == .draft ? "Open the draft preview in your browser" : "Open the post in your browser")
             }
             Button {
                 Task { await save(publish: nil) }
@@ -164,13 +183,13 @@ struct PostEditorView: View {
             .buttonStyle(.borderedProminent)
             .tint(.blue)
             .keyboardShortcut("s")
-            .disabled(!isDirty || saving || draft.title.isEmpty)
-            .help(uid == nil ? "Save as a draft (⌘S)" : "Save changes (⌘S)")
+            .disabled(!editor.loaded || !editor.isDirty || editor.saving || draft.title.isEmpty)
+            .help(editor.uid == nil ? "Save as a draft (⌘S)" : "Save changes (⌘S)")
 
             Button {
                 Task { await save(publish: !draft.publish) }
             } label: {
-                if saving {
+                if editor.saving {
                     ProgressView().controlSize(.small)
                 } else {
                     Text(draft.publish ? "Unpublish" : (draft.hasDate && draft.publishedDate > Date() ? "Schedule" : "Publish"))
@@ -178,7 +197,7 @@ struct PostEditorView: View {
             }
             .buttonStyle(.borderedProminent)
             .tint(publishTint)
-            .disabled(saving || draft.title.isEmpty)
+            .disabled(!editor.loaded || editor.saving || draft.title.isEmpty)
             .help(draft.publish ? "Save and turn back into a draft (⇧⌘P)" : "Save and publish (⇧⌘P)")
             .keyboardShortcut("p", modifiers: [.command, .shift])
 
@@ -203,50 +222,50 @@ struct PostEditorView: View {
     private var inspector: some View {
         Form {
             Section("Status") {
-                if let post {
+                if let post = editor.post {
                     LabeledContent("Status") { StatusBadge(status: post.status) }
                 } else {
                     Text("New, unsaved").foregroundStyle(.secondary)
                 }
-                Toggle("Published", isOn: $draft.publish)
+                Toggle("Published", isOn: $editor.draft.publish)
                     .help("Off keeps the post as a draft. On makes it live.")
-                Toggle("Set publish date", isOn: $draft.hasDate)
+                Toggle("Set publish date", isOn: $editor.draft.hasDate)
                     .help("Leave off to publish now. Set a date to backdate, or to schedule a post for the future.")
                 if draft.hasDate {
-                    DatePicker("Date", selection: $draft.publishedDate)
+                    DatePicker("Date", selection: $editor.draft.publishedDate)
                     if draft.publishedDate > Date() {
                         Text("A future date on a published post schedules it.").font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                Toggle("Is a page", isOn: $draft.isPage)
+                Toggle("Is a page", isOn: $editor.draft.isPage)
                     .help(
                         "Pages are left out of the blog list and RSS feed, and show no title or date. Link them from your navigation, e.g. [About](/about/)."
                     )
-                Toggle("Discoverable", isOn: $draft.discoverable)
+                Toggle("Discoverable", isOn: $editor.draft.discoverable)
                     .help("Lets the post appear on Bear’s discovery feed. Turn off to exclude it and hide its upvote button.")
             }
             Section("Post") {
-                TextField("Slug", text: $draft.slug, prompt: Text(draft.slugPreview.isEmpty ? "from title" : draft.slugPreview))
+                TextField("Slug", text: $editor.draft.slug, prompt: Text(draft.slugPreview.isEmpty ? "from title" : draft.slugPreview))
                     .help(
                         "The post’s path, e.g. i-like-bears or blog/i-like-bears. Generated from the title if empty."
                     )
-                TextField("Tags", text: $draft.tags, prompt: Text("comma, separated"))
+                TextField("Tags", text: $editor.draft.tags, prompt: Text("comma, separated"))
                     .help("Comma-separated tags. They create filter links on the blog list and can power custom post lists.")
-                TextField("Description", text: $draft.metaDescription, axis: .vertical)
+                TextField("Description", text: $editor.draft.metaDescription, axis: .vertical)
                     .help("Shown in search results and link previews. Defaults to the first 160 characters of the post.")
-                TextField("Meta image", text: $draft.metaImage, prompt: Text(verbatim: "https://…"))
+                TextField("Meta image", text: $editor.draft.metaImage, prompt: Text(verbatim: "https://…"))
                     .help("Image URL shown when the post is shared on social media or in messaging apps.")
             }
             Section("Advanced") {
-                TextField("Alias", text: $draft.alias)
+                TextField("Alias", text: $editor.draft.alias)
                     .help("An old path that should forward to this post, e.g. 2012/01/02/cool-post.html. Useful when migrating to Bear.")
-                TextField("Canonical URL", text: $draft.canonicalUrl)
+                TextField("Canonical URL", text: $editor.draft.canonicalUrl)
                     .help(
                         "Only set this if the post is a repost. Point it at the original so search engines index that one. Empty means this post."
                     )
-                TextField("Class name", text: $draft.className)
+                TextField("Class name", text: $editor.draft.className)
                     .help("A CSS class added to the post’s root element, for styling this post in your theme CSS.")
-                TextField("Language", text: $draft.lang, prompt: Text("en"))
+                TextField("Language", text: $editor.draft.lang, prompt: Text("en"))
                     .help("HTML lang attribute for this post, e.g. en or pt. Defaults to your blog’s language.")
             }
             Section {
@@ -260,7 +279,7 @@ struct PostEditorView: View {
                 LabeledContent("Reading time") { Text(draft.readingTime) }
                     .help("Estimate at about 238 words per minute, the average adult silent reading speed for non-fiction.")
             }
-            if let post {
+            if let post = editor.post {
                 Section("Info") {
                     if let url = post.url {
                         LabeledContent("URL") {
@@ -283,55 +302,7 @@ struct PostEditorView: View {
 
     // MARK: Actions
 
-    private func load() async {
-        guard let uid else {
-            var fresh = PostDraft(isPage: defaultIsPage)
-            if let stored = drafts.draft(for: draftKey) {
-                fresh = stored.draft
-                restoreNote = .restored
-            }
-            draft = fresh
-            loaded = true
-            return
-        }
-        loading = true
-        defer { loading = false }
-        do {
-            let fetched = try await client.post(uid: uid)
-            post = fetched
-            let fromServer = PostDraft(fetched)
-            original = fromServer
-            baseModified = fetched.lastModified
-            draft = fromServer
-            if let stored = drafts.draft(for: draftKey) {
-                if stored.draft == fromServer {
-                    drafts.remove(key: draftKey)
-                } else {
-                    draft = stored.draft
-                    let changedElsewhere = (fetched.lastModified ?? .distantPast) > (stored.base ?? .distantPast)
-                    restoreNote = changedElsewhere ? .outdated : .restored
-                    baseModified = stored.base
-                }
-            }
-            loaded = true
-        } catch is CancellationError {
-            // The view went away; it loads again when it comes back.
-        } catch {
-            self.error = error.localizedDescription
-        }
-    }
-
-    /// Writes the draft to disk while it differs from what Bear has; removes the file when it doesn't.
-    private func persistDraft() {
-        guard !wasDeleted else { return }
-        if isDirty {
-            drafts.save(key: draftKey, draft: draft, base: baseModified)
-        } else {
-            drafts.remove(key: draftKey)
-        }
-    }
-
-    @ViewBuilder private func restoreBanner(_ note: RestoreNote) -> some View {
+    @ViewBuilder private func restoreBanner(_ note: PostEditorStore.RestoreNote) -> some View {
         HStack(spacing: 10) {
             Image(systemName: note == .outdated ? "exclamationmark.triangle.fill" : "clock.arrow.circlepath")
                 .foregroundStyle(note == .outdated ? .orange : .secondary)
@@ -343,73 +314,23 @@ struct PostEditorView: View {
             .font(.callout)
             Spacer()
             Button(note == .outdated ? "Use Bear's version" : "Discard changes") {
-                draft = original ?? PostDraft(isPage: defaultIsPage)
-                drafts.remove(key: draftKey)
-                restoreNote = nil
+                editor.discardEdits()
             }
-            Button("Keep") { restoreNote = nil }
+            Button("Keep") { editor.restoreNote = nil }
         }
         .padding(.horizontal, 20).padding(.vertical, 8)
         .background(.quaternary)
     }
 
     private func save(publish: Bool?) async {
-        saving = true
-        error = nil
-        defer { saving = false }
-        var target = draft
-        if let publish { target.publish = publish }
-        do {
-            let result: Post
-            if let uid {
-                result = try await client.updatePost(uid: uid, target.input(comparedTo: original))
-            } else {
-                result = try await client.createPost(target.input(comparedTo: nil))
-            }
-            var merged = result
-            if merged.content == nil { merged.content = target.content }
-            post = merged
-            baseModified = merged.lastModified
-            restoreNote = nil
-            drafts.remove(key: draftKey)
-            let saved = PostDraft(merged)
-            original = saved
-            draft = saved
-            onSaved(merged)
-        } catch {
-            self.error = error.localizedDescription
-        }
-    }
-
-    private func delete() async {
-        guard let uid else { return }
-        do {
-            try await client.deletePost(uid: uid)
-            wasDeleted = true
-            drafts.remove(key: draftKey)
-            onDeleted(uid)
-        } catch {
-            self.error = error.localizedDescription
-        }
-    }
-
-    private func insert(_ snippet: String) {
-        if !draft.content.isEmpty && !draft.content.hasSuffix("\n") { draft.content += "\n" }
-        draft.content += snippet + "\n"
+        if let saved = await editor.save(publish: publish) { onSaved(saved) }
     }
 
     private func uploadDropped(_ providers: [NSItemProvider]) {
         for provider in providers {
             _ = provider.loadObject(ofClass: URL.self) { url, _ in
                 guard let url else { return }
-                Task { @MainActor in
-                    do {
-                        let file = try await client.uploadMedia(fileURL: url)
-                        insert(file.markdown)
-                    } catch {
-                        self.error = error.localizedDescription
-                    }
-                }
+                Task { await editor.upload(url) }
             }
         }
     }

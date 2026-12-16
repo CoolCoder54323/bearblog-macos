@@ -24,6 +24,8 @@ final class DraftStore {
 
     private(set) var items: [String: StoredDraft] = [:]
     private var directory: URL?
+    /// Drafts thrown away for good. An editor still on screen must not write them back as it closes.
+    private var discarded: Set<String> = []
     private let root: URL
 
     init(root: URL = DraftStore.defaultRoot) { self.root = root }
@@ -38,6 +40,7 @@ final class DraftStore {
         let dir = root.appendingPathComponent(subdomain, isDirectory: true)
         directory = dir
         items = [:]
+        discarded = []
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let decoder = Self.decoder
         let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
@@ -66,7 +69,7 @@ final class DraftStore {
     static func makeNewKey() -> String { newPrefix + UUID().uuidString }
 
     func save(key: String, draft: PostDraft, base: Date?) {
-        guard let directory else { return }
+        guard let directory, !discarded.contains(key) else { return }
         let item = StoredDraft(key: key, draft: draft, base: base, savedAt: Date())
         items[key] = item
         guard let data = try? Self.encoder.encode(item) else { return }
@@ -77,6 +80,12 @@ final class DraftStore {
         items[key] = nil
         guard let directory else { return }
         try? FileManager.default.removeItem(at: file(key, in: directory))
+    }
+
+    /// Removes a draft for good: later saves under this key are ignored.
+    func discard(key: String) {
+        discarded.insert(key)
+        remove(key: key)
     }
 
     /// Folder holding this blog's draft files (nil when signed out).
