@@ -63,8 +63,9 @@ struct FeedEntryColumn: View {
                     Button("Add Feed…") { showingAdd = true }
                 }
             } else if entries.isEmpty {
-                ContentUnavailableView(feeds.isRefreshing ? "Loading…" : (model.unreadOnly ? "All caught up" : "Nothing here"),
-                                       systemImage: "tray")
+                ContentUnavailableView(
+                    feeds.isRefreshing ? "Loading…" : (model.unreadOnly ? "All caught up" : "Nothing here"),
+                    systemImage: "tray")
             }
         }
         .navigationTitle(title)
@@ -72,13 +73,21 @@ struct FeedEntryColumn: View {
         .toolbar {
             ToolbarItemGroup {
                 Toggle(isOn: $model.unreadOnly) {
-                    Label("Unread Only", systemImage: model.unreadOnly ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                    Label(
+                        "Unread Only",
+                        systemImage: model.unreadOnly ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                 }
                 .help(model.unreadOnly ? "Showing unread only. Click to show everything" : "Show unread only")
-                Button { feeds.markAllRead(feedID: feedID) } label: { Label("Mark All Read", systemImage: "checkmark.circle") }
-                    .keyboardShortcut("k", modifiers: [.command, .shift])
-                    .help("Mark all as read (⇧⌘K)")
-                Button { Task { await feeds.refreshAll() } } label: {
+                Button {
+                    feeds.markAllRead(feedID: feedID)
+                } label: {
+                    Label("Mark All Read", systemImage: "checkmark.circle")
+                }
+                .keyboardShortcut("k", modifiers: [.command, .shift])
+                .help("Mark all as read (⇧⌘K)")
+                Button {
+                    Task { await feeds.refreshAll() }
+                } label: {
                     if feeds.isRefreshing { ProgressView().controlSize(.small) } else { Label("Refresh", systemImage: "arrow.clockwise") }
                 }
                 .keyboardShortcut("r")
@@ -132,14 +141,25 @@ struct ArticleColumn: View {
                 .labelStyle(.iconOnly)
                 .fixedSize()
                 .disabled(entry?.entry.link == nil)
-                .help(mode == .reader ? "Reader view. Switch to Original to see the blog's own theme" : "Original page with the blog's theme. Switch to Reader for a clean view")
+                .help(
+                    mode == .reader
+                        ? "Reader view. Switch to Original to see the blog's own theme"
+                        : "Original page with the blog's theme. Switch to Reader for a clean view")
 
                 if let link = entry?.entry.link {
-                    Button { copy(link.absoluteString) } label: { Label("Copy Link", systemImage: "link") }
-                        .help("Copy the article's link")
-                    Button { NSWorkspace.shared.open(link) } label: { Label("Open in Browser", systemImage: "safari") }
-                        .keyboardShortcut(.return, modifiers: .command)
-                        .help("Open in your browser (⌘↩)")
+                    Button {
+                        copy(link.absoluteString)
+                    } label: {
+                        Label("Copy Link", systemImage: "link")
+                    }
+                    .help("Copy the article's link")
+                    Button {
+                        NSWorkspace.shared.open(link)
+                    } label: {
+                        Label("Open in Browser", systemImage: "safari")
+                    }
+                    .keyboardShortcut(.return, modifiers: .command)
+                    .help("Open in your browser (⌘↩)")
                 }
             }
         }

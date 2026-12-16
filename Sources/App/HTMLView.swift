@@ -8,35 +8,35 @@ enum PreviewDocument {
         let heading = title.isEmpty ? "" : "<h1>\(title.htmlEscaped)</h1>"
         let metaLine = meta.isEmpty ? "" : "<p class=\"meta\">\(meta.htmlEscaped)</p>"
         return """
-        <!doctype html>
-        <html><head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <style>\(css)</style>
-        <style>body { font-size: \(Int(fontSize))px; } \(extraCSS)</style>
-        </head><body><main>\(heading)\(metaLine)\(body)</main></body></html>
-        """
+            <!doctype html>
+            <html><head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <style>\(css)</style>
+            <style>body { font-size: \(Int(fontSize))px; } \(extraCSS)</style>
+            </head><body><main>\(heading)\(metaLine)\(body)</main></body></html>
+            """
     }
 
     private static let css = #"""
-    :root { color-scheme: light dark; --fg:#222; --muted:#666; --link:#0b5fff; --code:rgba(127,127,127,.15); --line:rgba(127,127,127,.35); }
-    @media (prefers-color-scheme: dark) { :root { --fg:#e6e6e6; --muted:#999; --link:#7aa7ff; } }
-    body { font: 16px/1.65 -apple-system, ui-sans-serif, system-ui, sans-serif; color: var(--fg); margin: 0; padding: 20px 28px 40px; overflow-wrap: anywhere; }
-    main { max-width: 720px; margin: 0 auto; }
-    h1, h2, h3, h4 { line-height: 1.25; }
-    a { color: var(--link); }
-    img, video { max-width: 100%; height: auto; }
-    pre { background: var(--code); padding: 10px; border-radius: 8px; overflow-x: auto; }
-    code { background: var(--code); padding: .1em .3em; border-radius: 4px; font-family: ui-monospace, Menlo, monospace; font-size: .9em; }
-    pre code { background: none; padding: 0; }
-    blockquote { margin: 1em 0; padding: .1em 1em; border-left: 3px solid var(--line); color: var(--muted); }
-    table { border-collapse: collapse; display: block; overflow-x: auto; }
-    th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; }
-    mark { background: #ffe066; color: #222; padding: 0 .15em; }
-    hr { border: 0; border-top: 1px solid var(--line); }
-    .meta { color: var(--muted); font-size: .9em; margin-top: -.5em; }
-    .footnotes { font-size: .9em; color: var(--muted); }
-    """#
+        :root { color-scheme: light dark; --fg:#222; --muted:#666; --link:#0b5fff; --code:rgba(127,127,127,.15); --line:rgba(127,127,127,.35); }
+        @media (prefers-color-scheme: dark) { :root { --fg:#e6e6e6; --muted:#999; --link:#7aa7ff; } }
+        body { font: 16px/1.65 -apple-system, ui-sans-serif, system-ui, sans-serif; color: var(--fg); margin: 0; padding: 20px 28px 40px; overflow-wrap: anywhere; }
+        main { max-width: 720px; margin: 0 auto; }
+        h1, h2, h3, h4 { line-height: 1.25; }
+        a { color: var(--link); }
+        img, video { max-width: 100%; height: auto; }
+        pre { background: var(--code); padding: 10px; border-radius: 8px; overflow-x: auto; }
+        code { background: var(--code); padding: .1em .3em; border-radius: 4px; font-family: ui-monospace, Menlo, monospace; font-size: .9em; }
+        pre code { background: none; padding: 0; }
+        blockquote { margin: 1em 0; padding: .1em 1em; border-left: 3px solid var(--line); color: var(--muted); }
+        table { border-collapse: collapse; display: block; overflow-x: auto; }
+        th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; }
+        mark { background: #ffe066; color: #222; padding: 0 .15em; }
+        hr { border: 0; border-top: 1px solid var(--line); }
+        .meta { color: var(--muted); font-size: .9em; margin-top: -.5em; }
+        .footnotes { font-size: .9em; color: var(--muted); }
+        """#
 }
 
 /// Read-only web view for the Markdown preview and feed articles. It shows either an HTML string
@@ -90,7 +90,8 @@ struct HTMLView: NSViewRepresentable {
                 decisionHandler(.allow)
                 return
             }
-            let isAnchorInPage = url.scheme == "about"
+            let isAnchorInPage =
+                url.scheme == "about"
                 || (url.fragment != nil && baseURL.map { withoutFragment($0) == withoutFragment(url) } == true)
             if isAnchorInPage {
                 decisionHandler(.allow)

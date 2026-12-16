@@ -24,7 +24,7 @@ struct PostEditorView: View {
     @State private var loading = false
     @State private var saving = false
     @State private var error: String?
-    @State private var showInspector = false  // opt-in: keeps the default view to list + editor
+    @State private var showInspector = false // opt-in: keeps the default view to list + editor
     @State private var showMediaPicker = false
     @State private var confirmDelete = false
     @State private var previewHTML = ""
@@ -135,18 +135,26 @@ struct PostEditorView: View {
             .help("Editor layout")
         }
         ToolbarItemGroup {
-            Button { showMediaPicker = true } label: { Label("Insert Media", systemImage: "photo.badge.plus") }
-                .help("Insert an image or file from your media library, or upload one")
-                .popover(isPresented: $showMediaPicker) {
-                    MediaPicker(client: client) { file in
-                        insert(file.markdown)
-                        showMediaPicker = false
-                    }
-                    .frame(width: 420, height: 380)
+            Button {
+                showMediaPicker = true
+            } label: {
+                Label("Insert Media", systemImage: "photo.badge.plus")
+            }
+            .help("Insert an image or file from your media library, or upload one")
+            .popover(isPresented: $showMediaPicker) {
+                MediaPicker(client: client) { file in
+                    insert(file.markdown)
+                    showMediaPicker = false
                 }
+                .frame(width: 420, height: 380)
+            }
             if let url = post?.url.flatMap(URL.init(string:)) {
-                Button { NSWorkspace.shared.open(post?.previewURL ?? url) } label: { Label("Open in Browser", systemImage: "safari") }
-                    .help(post?.status == .draft ? "Open the draft preview in your browser" : "Open the post in your browser")
+                Button {
+                    NSWorkspace.shared.open(post?.previewURL ?? url)
+                } label: {
+                    Label("Open in Browser", systemImage: "safari")
+                }
+                .help(post?.status == .draft ? "Open the draft preview in your browser" : "Open the post in your browser")
             }
             Button {
                 Task { await save(publish: nil) }
@@ -162,7 +170,9 @@ struct PostEditorView: View {
             Button {
                 Task { await save(publish: !draft.publish) }
             } label: {
-                if saving { ProgressView().controlSize(.small) } else {
+                if saving {
+                    ProgressView().controlSize(.small)
+                } else {
                     Text(draft.publish ? "Unpublish" : (draft.hasDate && draft.publishedDate > Date() ? "Schedule" : "Publish"))
                 }
             }
@@ -172,8 +182,12 @@ struct PostEditorView: View {
             .help(draft.publish ? "Save and turn back into a draft (⇧⌘P)" : "Save and publish (⇧⌘P)")
             .keyboardShortcut("p", modifiers: [.command, .shift])
 
-            Button { showInspector.toggle() } label: { Label("Details", systemImage: "sidebar.right") }
-                .help(showInspector ? "Hide post details" : "Show post details: slug, tags, date, SEO…")
+            Button {
+                showInspector.toggle()
+            } label: {
+                Label("Details", systemImage: "sidebar.right")
+            }
+            .help(showInspector ? "Hide post details" : "Show post details: slug, tags, date, SEO…")
         }
     }
 
@@ -205,7 +219,11 @@ struct PostEditorView: View {
     private var inspector: some View {
         Form {
             Section("Status") {
-                if let post { LabeledContent("Status") { StatusBadge(status: post.status) } } else { Text("New, unsaved").foregroundStyle(.secondary) }
+                if let post {
+                    LabeledContent("Status") { StatusBadge(status: post.status) }
+                } else {
+                    Text("New, unsaved").foregroundStyle(.secondary)
+                }
                 Toggle("Published", isOn: $draft.publish)
                     .help("Off keeps the post as a draft. On makes it live.")
                 Toggle("Set publish date", isOn: $draft.hasDate)
@@ -217,13 +235,17 @@ struct PostEditorView: View {
                     }
                 }
                 Toggle("Is a page", isOn: $draft.isPage)
-                    .help("Pages are left out of the blog list and RSS feed, and show no title or date. Link them from your navigation, e.g. [About](/about/).")
+                    .help(
+                        "Pages are left out of the blog list and RSS feed, and show no title or date. Link them from your navigation, e.g. [About](/about/)."
+                    )
                 Toggle("Discoverable", isOn: $draft.discoverable)
                     .help("Lets the post appear on Bear’s discovery feed. Turn off to exclude it and hide its upvote button.")
             }
             Section("Post") {
                 TextField("Slug", text: $draft.slug, prompt: Text(slugPreview.isEmpty ? "from title" : slugPreview))
-                    .help("The post’s path, e.g. i-like-bears gives yourblog/i-like-bears. Generated from the title if empty. Paths like blog/i-like-bears work too.")
+                    .help(
+                        "The post’s path, e.g. i-like-bears gives yourblog/i-like-bears. Generated from the title if empty. Paths like blog/i-like-bears work too."
+                    )
                 TextField("Tags", text: $draft.tags, prompt: Text("comma, separated"))
                     .help("Comma-separated tags. They create filter links on the blog list and can power custom post lists.")
                 TextField("Description", text: $draft.metaDescription, axis: .vertical)
@@ -235,7 +257,9 @@ struct PostEditorView: View {
                 TextField("Alias", text: $draft.alias)
                     .help("An old path that should forward to this post, e.g. 2012/01/02/cool-post.html. Useful when migrating to Bear.")
                 TextField("Canonical URL", text: $draft.canonicalUrl)
-                    .help("Only set this if the post is a repost. Point it at the original so search engines index that one. Empty means this post.")
+                    .help(
+                        "Only set this if the post is a repost. Point it at the original so search engines index that one. Empty means this post."
+                    )
                 TextField("Class name", text: $draft.className)
                     .help("A CSS class added to the post’s root element, for styling this post in your theme CSS.")
                 TextField("Language", text: $draft.lang, prompt: Text("en"))
@@ -325,10 +349,12 @@ struct PostEditorView: View {
         HStack(spacing: 10) {
             Image(systemName: note == .outdated ? "exclamationmark.triangle.fill" : "clock.arrow.circlepath")
                 .foregroundStyle(note == .outdated ? .orange : .secondary)
-            Text(note == .outdated
-                 ? "This post changed on Bear after you started these edits. Saving will overwrite those changes."
-                 : "Restored your unsaved changes.")
-                .font(.callout)
+            Text(
+                note == .outdated
+                    ? "This post changed on Bear after you started these edits. Saving will overwrite those changes."
+                    : "Restored your unsaved changes."
+            )
+            .font(.callout)
             Spacer()
             Button(note == .outdated ? "Use Bear's version" : "Discard changes") {
                 draft = original ?? PostDraft(isPage: defaultIsPage)

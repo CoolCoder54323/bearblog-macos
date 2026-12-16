@@ -175,14 +175,15 @@ private final class FeedDelegate: NSObject, XMLParserDelegate {
         let id = draft.id ?? draft.link ?? draft.title
         guard !id.isEmpty else { return }
         let link = draft.link.flatMap { URL(string: $0, relativeTo: baseURL)?.absoluteURL }
-        entries.append(FeedEntry(
-            id: id,
-            title: draft.title,
-            link: link,
-            published: FeedDate.parse(draft.published ?? draft.updated),
-            summary: draft.summary,
-            contentHTML: draft.content,
-            author: draft.author
-        ))
+        entries.append(
+            FeedEntry(
+                id: id,
+                title: draft.title,
+                link: link,
+                published: FeedDate.parse(draft.published ?? draft.updated),
+                summary: draft.summary,
+                contentHTML: draft.content,
+                author: draft.author
+            ))
     }
 }

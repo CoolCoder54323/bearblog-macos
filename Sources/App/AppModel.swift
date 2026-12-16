@@ -38,8 +38,9 @@ final class AppModel {
 
     init() {
         if let saved = UserDefaults.standard.string(forKey: subdomainKey),
-           let key = Keychain.get(saved),
-           let client = try? BearClient(subdomain: saved, apiKey: key) {
+            let key = Keychain.get(saved),
+            let client = try? BearClient(subdomain: saved, apiKey: key)
+        {
             self.client = client
             self.subdomain = saved
             drafts.open(subdomain: saved)
@@ -70,7 +71,7 @@ final class AppModel {
         client = nil
         subdomain = ""
         posts.reset()
-        drafts.close()  // files stay on disk until the same blog signs in again
+        drafts.close() // files stay on disk until the same blog signs in again
         media.reset()
         settings.reset()
         section = .reader(nil)

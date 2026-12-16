@@ -35,7 +35,8 @@ struct FeedClient: Sendable {
         for candidate in candidates {
             guard seen.insert(candidate).inserted else { continue }
             if let (candidateData, candidateURL) = try? await fetch(candidate),
-               let feed = try? FeedParser.parse(candidateData, baseURL: candidateURL) {
+                let feed = try? FeedParser.parse(candidateData, baseURL: candidateURL)
+            {
                 return (candidateURL, feed)
             }
         }
@@ -82,9 +83,9 @@ struct FeedClient: Sendable {
         return matches.compactMap { match in
             let tag = ns.substring(with: match.range)
             guard let rel = attribute("rel", in: tag)?.lowercased(), rel.contains("alternate"),
-                  let type = attribute("type", in: tag)?.lowercased(),
-                  type.contains("rss") || type.contains("atom") || type.contains("xml"),
-                  let href = attribute("href", in: tag)?.replacingOccurrences(of: "&amp;", with: "&")
+                let type = attribute("type", in: tag)?.lowercased(),
+                type.contains("rss") || type.contains("atom") || type.contains("xml"),
+                let href = attribute("href", in: tag)?.replacingOccurrences(of: "&amp;", with: "&")
             else { return nil }
             return URL(string: href, relativeTo: base)?.absoluteURL
         }

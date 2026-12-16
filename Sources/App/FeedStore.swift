@@ -204,13 +204,14 @@ final class FeedStore {
         for entry in feed.entries.prefix(100) {
             let id = "\(subscription.id.uuidString)|\(entry.id)"
             guard seen.insert(id).inserted else { continue }
-            fresh.append(ReaderEntry(
-                id: id,
-                feedID: subscription.id,
-                feedTitle: subscription.title,
-                entry: entry,
-                fetchedAt: previous[id] ?? Date()
-            ))
+            fresh.append(
+                ReaderEntry(
+                    id: id,
+                    feedID: subscription.id,
+                    feedTitle: subscription.title,
+                    entry: entry,
+                    fetchedAt: previous[id] ?? Date()
+                ))
         }
         entries.removeAll { $0.feedID == subscription.id }
         entries += fresh
@@ -218,7 +219,8 @@ final class FeedStore {
 
     private func load() {
         guard let data = try? Data(contentsOf: fileURL),
-              let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data) else { return }
+            let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data)
+        else { return }
         subscriptions = snapshot.subscriptions
         entries = snapshot.entries
         readIDs = Set(snapshot.readIDs)

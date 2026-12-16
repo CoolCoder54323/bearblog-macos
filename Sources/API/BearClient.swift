@@ -13,7 +13,7 @@ actor BearClient {
 
     init(subdomain: String, apiKey: String, session: URLSession = .shared) throws {
         guard let clean = Self.normalize(subdomain: subdomain),
-              let base = URL(string: "https://bearblog.dev/\(clean)/api/v1/")
+            let base = URL(string: "https://bearblog.dev/\(clean)/api/v1/")
         else { throw BearError.invalidSubdomain }
         self.subdomain = clean
         self.apiKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)

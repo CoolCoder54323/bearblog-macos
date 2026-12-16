@@ -182,13 +182,21 @@ struct PostListColumn: View {
         .navigationSubtitle(store.total.map { "\($0) total" } ?? "")
         .toolbar {
             ToolbarItemGroup {
-                Button { Task { await store.reload() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
-                    .keyboardShortcut("r")
-                    .disabled(store.loading)
-                    .help("Reload the list (⌘R)")
-                Button { store.selection = .local(DraftStore.makeNewKey()) } label: { Label(isPage ? "New Page" : "New Post", systemImage: "square.and.pencil") }
-                    .keyboardShortcut("n")
-                    .help(isPage ? "Write a new page (⌘N)" : "Write a new post (⌘N)")
+                Button {
+                    Task { await store.reload() }
+                } label: {
+                    Label("Refresh", systemImage: "arrow.clockwise")
+                }
+                .keyboardShortcut("r")
+                .disabled(store.loading)
+                .help("Reload the list (⌘R)")
+                Button {
+                    store.selection = .local(DraftStore.makeNewKey())
+                } label: {
+                    Label(isPage ? "New Page" : "New Post", systemImage: "square.and.pencil")
+                }
+                .keyboardShortcut("n")
+                .help(isPage ? "Write a new page (⌘N)" : "Write a new post (⌘N)")
             }
         }
         .task(id: "\(status?.rawValue ?? "all")-\(isPage)") {
@@ -244,13 +252,17 @@ struct PostDetailColumn: View {
         let store = model.posts
         switch store.selection {
         case .post(let uid):
-            PostEditorView(client: client, uid: uid, draftKey: uid, defaultIsPage: store.isPage,
-                           onSaved: store.saved, onDeleted: store.deleted)
-                .id(uid)
+            PostEditorView(
+                client: client, uid: uid, draftKey: uid, defaultIsPage: store.isPage,
+                onSaved: store.saved, onDeleted: store.deleted
+            )
+            .id(uid)
         case .local(let key):
-            PostEditorView(client: client, uid: nil, draftKey: key, defaultIsPage: store.isPage,
-                           onSaved: store.saved, onDeleted: store.deleted)
-                .id(key)
+            PostEditorView(
+                client: client, uid: nil, draftKey: key, defaultIsPage: store.isPage,
+                onSaved: store.saved, onDeleted: store.deleted
+            )
+            .id(key)
         case nil:
             ContentUnavailableView {
                 Label("No selection", systemImage: "doc.text")
