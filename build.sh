@@ -16,7 +16,17 @@ cd "$(dirname "$0")"
 APP_NAME="Bear Blog"
 EXEC_NAME="BearBlog"
 BUNDLE_ID="dev.bearblog.mac"
-VERSION="${VERSION:-1.0}"   # the release workflow sets this from the git tag
+# The release workflow sets VERSION from the git tag. Other builds take the last tag, and a label such as
+# 0.1.3-9-gabc1234 that tells the app it's a development build.
+DEV_LABEL=""
+if [[ -z "${VERSION:-}" ]]; then
+  DESCRIBED=""
+  [[ -e .git ]] && DESCRIBED="$(git describe --tags --match 'v[0-9]*' --dirty 2>/dev/null || true)"
+  DESCRIBED="${DESCRIBED#v}"
+  VERSION="${DESCRIBED%%-*}"
+  [[ "$DESCRIBED" == "$VERSION" && -n "$VERSION" ]] || DEV_LABEL="${DESCRIBED:-dev}"
+  VERSION="${VERSION:-0.0}"
+fi
 MIN_MACOS="14.0"
 
 BUILD_DIR="build"
@@ -79,6 +89,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>BearBlogDevelopmentBuild</key><string>$DEV_LABEL</string>
   <key>CFBundleVersion</key><string>$(date +%Y%m%d%H%M)</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>LSMinimumSystemVersion</key><string>$MIN_MACOS</string>
@@ -103,7 +114,7 @@ echo "✓ Built $APP"
 
 if [[ "$MODE" == "dist" ]]; then
   DIST="$BUILD_DIR/dist"
-  NAME="Bear-Blog-$VERSION"   # no spaces: friendlier as a download name
+  NAME="Bear-Blog-${DEV_LABEL:-$VERSION}"   # no spaces: friendlier as a download name
   rm -rf "$DIST"; mkdir -p "$DIST/stage"
 
   echo "▸ Creating DMG…"

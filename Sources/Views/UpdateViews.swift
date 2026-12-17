@@ -56,6 +56,9 @@ struct CheckForUpdatesButton: View {
         case .upToDate:
             alert.messageText = "You're up to date"
             alert.informativeText = "Bear Blog \(updates.currentVersion) is the latest version."
+        case .development(let latest):
+            alert.messageText = "This is a development build"
+            alert.informativeText = "You have \(updates.developmentBuild ?? updates.currentVersion). The latest release is \(latest)."
         case .failed(let message):
             alert.alertStyle = .warning
             alert.messageText = "Couldn't check for updates"

@@ -26,7 +26,10 @@ into the bundle and signs it ad hoc.
 The [`Makefile`](Makefile) has shortcuts for these and for the checks below: run `make` to list them, for example
 `make run`, `make test` or `make fix`.
 
-Set the version with an environment variable: `VERSION=1.2.0 ./build.sh dist` (default `1.0`).
+Set the version with an environment variable: `VERSION=1.2.0 ./build.sh dist`. Without it, the build is labeled from
+git, for example `0.1.3-9-gabc1234` for 9 commits after v0.1.3, with `-dirty` added for uncommitted changes, or `dev`
+if there are no tags. The app treats a labeled build as a development build: it shows the label in
+**About Bear Blog** and doesn't announce updates. Run `git fetch --tags` if the label looks old.
 
 ## Tests and quality gates
 

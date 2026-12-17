@@ -16,9 +16,11 @@ final class UpdateChecker {
         static let lastCheck = "updates.lastCheck"
     }
 
-    enum Outcome: Equatable { case available(String), upToDate, failed(String) }
+    enum Outcome: Equatable { case available(String), upToDate, development(latest: String), failed(String) }
 
     let currentVersion: String
+    /// The label `build.sh` gives builds that aren't releases, such as "0.1.3-9-gabc1234". Nil for a release.
+    let developmentBuild: String?
     private var latestVersion: String?
     private var skippedVersion: String?
     private let session: URLSession
@@ -26,18 +28,21 @@ final class UpdateChecker {
 
     init(
         currentVersion: String = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0",
+        developmentBuild: String? = Bundle.main.infoDictionary?["BearBlogDevelopmentBuild"] as? String,
         session: URLSession = .shared,
         defaults: UserDefaults = .standard
     ) {
         self.currentVersion = currentVersion
+        self.developmentBuild = developmentBuild.flatMap { $0.isEmpty ? nil : $0 }
         self.session = session
         self.defaults = defaults
         latestVersion = defaults.string(forKey: Key.latest)
         skippedVersion = defaults.string(forKey: Key.skipped)
     }
 
-    /// The version to tell people about, unless they dismissed it.
+    /// The version to tell people about, unless they dismissed it or run a development build.
     var notice: String? {
+        guard developmentBuild == nil else { return nil }
         guard let latestVersion, latestVersion != skippedVersion, Self.isNewer(latestVersion, than: currentVersion) else { return nil }
         return latestVersion
     }
@@ -72,6 +77,7 @@ final class UpdateChecker {
             guard let version = Self.version(fromTag: tag) else { return .failed("The latest release has an unexpected version (\(tag)).") }
             latestVersion = version
             defaults.set(version, forKey: Key.latest)
+            if developmentBuild != nil { return .development(latest: version) }
             return Self.isNewer(version, than: currentVersion) ? .available(version) : .upToDate
         } catch {
             return .failed(error.localizedDescription)

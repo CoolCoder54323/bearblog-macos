@@ -9,8 +9,8 @@ struct UpdateCheckerTests {
 
     init() throws { defaults = try #require(UserDefaults(suiteName: suite)) }
 
-    private func checker(_ server: StubServer, version: String = "0.1.0") -> UpdateChecker {
-        UpdateChecker(currentVersion: version, session: server.session, defaults: defaults)
+    private func checker(_ server: StubServer, version: String = "0.1.0", build: String? = nil) -> UpdateChecker {
+        UpdateChecker(currentVersion: version, developmentBuild: build, session: server.session, defaults: defaults)
     }
 
     private func release(_ tag: String) -> StubServer { StubServer(#"{"tag_name": "\#(tag)", "draft": false}"#) }
@@ -38,6 +38,14 @@ struct UpdateCheckerTests {
         let checker = checker(release("v0.1.0"))
         #expect(await checker.check() == .upToDate)
         #expect(checker.notice == nil)
+    }
+
+    @Test func developmentBuildsOnlyNameTheLatestRelease() async {
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let checker = checker(release("v0.2.0"), build: "0.1.0-9-gabc1234")
+        #expect(await checker.check() == .development(latest: "0.2.0"))
+        #expect(checker.notice == nil)
+        #expect(self.checker(release("v0.2.0"), build: "").developmentBuild == nil, "Releases have an empty label")
     }
 
     @Test func skippingHidesOnlyThatVersion() async {
