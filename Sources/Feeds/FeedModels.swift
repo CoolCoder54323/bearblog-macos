@@ -11,6 +11,9 @@ struct FeedEntry: Identifiable, Codable, Hashable, Sendable {
     /// Full content as HTML, when the feed provides it.
     var contentHTML: String?
     var author: String?
+
+    /// The article's web address, when it is a web page safe to share.
+    var shareURL: URL? { link?.isWebPage == true ? link : nil }
 }
 
 struct ParsedFeed: Sendable {

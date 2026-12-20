@@ -36,6 +36,26 @@ struct ModelTests {
         #expect(try preview(#""url": "https://b.dev/x/""#) == nil)
     }
 
+    @Test(arguments: [
+        (#""publish": true, "url": "https://b.dev/post/""#, "https://b.dev/post/"),
+        (#""publish": true, "published_date": "2020-01-01T00:00:00Z", "url": "http://b.dev/post/""#, "http://b.dev/post/"),
+        (#""published_date": "2020-01-01T00:00:00Z", "url": "https://b.dev/post/""#, "https://b.dev/post/"),
+        (#""publish": true, "url": "https://b.dev/post/", "token": "stale""#, "https://b.dev/post/"),
+        (#""publish": false, "url": "https://b.dev/draft/", "token": "secret""#, nil),
+        (#""publish": false, "url": "https://b.dev/draft/""#, nil),
+        (#""url": "https://b.dev/implicit-draft/", "token": "secret""#, nil),
+        (#""publish": true, "published_date": "2999-01-01T00:00:00Z", "url": "https://b.dev/future/""#, nil),
+        (#""publish": true"#, nil),
+        (#""publish": true, "url": """#, nil),
+        (#""publish": true, "url": "file:///etc/passwd""#, nil),
+        (#""publish": true, "url": "smb://host/share""#, nil),
+        (#""publish": true, "url": "javascript:alert(1)""#, nil)
+    ])
+    func sharesOnlyPublishedWebPosts(fields: String, expected: String?) throws {
+        let post = try decodePost(#"{"uid": "a", "title": "", \#(fields)}"#)
+        #expect(post.shareURL?.absoluteString == expected)
+    }
+
     @Test func decodesEntitiesOnce() {
         #expect("Use &amp;lt;b&amp;gt; &amp; <i>x</i>".strippingHTML == "Use &lt;b&gt; & x")
     }

@@ -279,6 +279,18 @@ struct FeedStoreTests {
         #expect(store().entries.first?.entry.link == nil)
     }
 
+    @Test(arguments: [
+        ("https://blog.dev/article/", "https://blog.dev/article/"),
+        ("http://blog.dev/article/", "http://blog.dev/article/"),
+        ("file:///etc/passwd", nil),
+        ("smb://evil.example/share", nil),
+        (nil, nil)
+    ])
+    func sharesOnlyWebArticleLinks(raw: String?, expected: String?) {
+        let entry = FeedEntry(id: "1", title: "Article", link: raw.flatMap(URL.init(string:)))
+        #expect(entry.shareURL?.absoluteString == expected)
+    }
+
     /// The articles used to stay in All Feeds with no way to remove them.
     @Test func unsubscribingDuringARefreshLeavesNothingBehind() async throws {
         let server = StubServer { _, _ in .init(body: rss, delay: 0.2) }

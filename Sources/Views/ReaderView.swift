@@ -154,6 +154,12 @@ struct ArticleColumn: View {
                         Label("Copy Link", systemImage: "link")
                     }
                     .help("Copy the article's link")
+                    if let shareURL = entry?.entry.shareURL {
+                        ShareLink(item: shareURL) {
+                            Label("Share", systemImage: "square.and.arrow.up")
+                        }
+                        .help("Share the article's link")
+                    }
                     Button {
                         LinkPolicy.open(link)
                     } label: {

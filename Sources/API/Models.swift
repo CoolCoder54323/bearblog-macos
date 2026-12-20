@@ -36,6 +36,12 @@ struct Post: Codable, Identifiable, Hashable, Sendable {
         return URL(string: url + (url.contains("?") ? "&" : "?") + "token=" + token)
     }
 
+    /// Public web address of a published post, safe to pass to the share sheet.
+    var shareURL: URL? {
+        guard status == .published, let url = url.flatMap(URL.init(string:)), url.isWebPage else { return nil }
+        return url
+    }
+
     var status: PostStatus {
         if publish == false { return .draft }
         if let date = publishedDate, date > Date() { return .scheduled }

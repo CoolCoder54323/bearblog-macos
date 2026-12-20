@@ -128,6 +128,9 @@ struct PostListColumn: View {
             Button("Open in Browser") { NSWorkspace.shared.open(post.previewURL ?? url) }
             Button("Copy Link") { copy(url.absoluteString) }
         }
+        if let shareURL = post.shareURL {
+            ShareLink(item: shareURL)
+        }
         if let preview = post.previewURL {
             Button("Copy Draft Preview Link") { copy(preview.absoluteString) }
         }
